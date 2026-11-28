@@ -62,6 +62,7 @@ Skip a step only with a stated reason. When updating a skill, keep its name and 
 
 - Run the repository's instruction checks (frontmatter, links, budgets, glyphs, mirrored copies) and fix every failure; without such checks, verify the changed files against the loaded references by hand and say so.
 - Update consumers of a changed contract: dependent skills, `AGENTS.md` files, install docs, guards, and version metadata per the repository's versioning rule.
+- For a non-trivial contract change (a new skill, or a changed trigger, workflow, or prerequisite), offer a review-mode pass, run in a fresh context when available; do not run it unprompted.
 
 ### 7. Review
 

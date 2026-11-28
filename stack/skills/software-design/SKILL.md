@@ -64,6 +64,7 @@ Ask when a wrong guess is costly; otherwise choose the sensible default and stat
 - Load `references/clean-code.md`, `references/testing-refactoring.md`, and `references/security.md` before finishing.
 - Scan `references/smells-antipatterns.md` against touched code.
 - Run relevant tests and record verification.
+- For a non-trivial contract change (public API, cross-slice dependency, or security), offer a review-mode pass, run in a fresh context when available; do not run it unprompted.
 
 ### 8. Review
 

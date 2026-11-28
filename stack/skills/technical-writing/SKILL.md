@@ -73,6 +73,7 @@ Load only the references needed for the requested artifact and mode.
 
 - Verify claims, local paths, links, commands, and examples against available sources. Run only documented checks that apply to the artifact; let the `makespec` skill perform record validation.
 - If the Makespec skill, binary, or required project context is unavailable, stop the affected work and report the blocker rather than inventing a manual substitute. Report any checks not run.
+- For a non-trivial change (a new README or guide, or changed setup, usage, or decision content), offer a review-mode pass, run in a fresh context when available; do not run it unprompted.
 
 ### 6. Review
 
