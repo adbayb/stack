@@ -1,40 +1,10 @@
----
-name: audit-document
-description: "Audit, review, and score project documentation, including README files, guides, and ADR, RFC, or PDR records, for accuracy, completeness, usability, and consistency. Use when users ask to review, assess, audit, or fix docs, including those records, even without naming Makespec. Requires the `design-document` and `makespec` skills."
-license: MIT
-metadata:
-    author: adbayb
-    repository: adbayb/stack
-    requires:
-        - "design-document >=1.0.0"
-        - "makespec >=1.1.2"
-    version: "1.0.0"
----
+# Review Mode
 
-# Audit Document
+Load only in review mode (`SKILL.md` step 6). This file owns the review procedure, report, and fix policy; `review-checklist.md` owns the dimensions, evidence, severity, and scoring; `writing.md` and `readme-template.md` own the documentation rules, and the `makespec` skill owns record structure and lifecycle.
 
-Audit project documentation against its purpose and the rules owned by `design-document`. Application code is out of scope; in mixed changes, assess only the documentation and claims relevant to it. `design-document` owns documentation rules, `makespec` owns record structure and lifecycle, and this skill owns audit evidence, severity, scoring, and fix policy. Repository rules override both prerequisites, which take precedence in their respective domains.
+## Steps
 
-## Prerequisite
-
-`design-document` and `makespec` are required at the versions declared by `metadata.requires`. The `makespec` binary must also be available on `PATH`. If any prerequisite is unavailable or incompatible, stop before auditing and ask the user to install or update it:
-
-```bash
-pnpm dlx skills add adbayb/stack --skill design-document -g
-pnpm dlx skills add adbayb/makespec --skill makespec -g
-```
-
-Install the Makespec binary from a release or from a Makespec checkout:
-
-```bash
-cargo install --path . --locked
-```
-
-Do not install without explicit approval. After approval, load both skills, confirm their frontmatter `metadata.version` values satisfy `metadata.requires`, and verify `makespec --version` succeeds. See the [Makespec README](https://github.com/adbayb/makespec#1-install-the-binary) for release-binary instructions. Do not continue with partial prerequisites.
-
-## Workflow
-
-Never edit documents during an audit-only request. Do not change decisions, specifications, or application code as part of a document fix.
+Never edit documents during a review-only request. Do not change decisions, specifications, or application code as part of a document fix.
 
 ### 1. Scope
 
@@ -43,14 +13,14 @@ Never edit documents during an audit-only request. Do not change decisions, spec
 
 ### 2. Detect
 
-- Read `references/checklist.md` for the audit dimensions, evidence threshold, severity, and scoring.
-- Load `design-document` reference `writing.md` for evidence and usability, and `design-document` reference `readme-template.md` for README structure. Apply only relevant references.
+- Read `review-checklist.md` for the audit dimensions, evidence threshold, severity, and scoring.
+- Load `writing.md` for evidence and usability, and `readme-template.md` for README structure. Apply only relevant references.
 - Whenever the request mentions or covers an ADR, RFC, `PDR`, or other Makespec record, use the `makespec` skill for record structure and lifecycle validation, even if the user does not name Makespec. Report its results separately from documentation findings.
 - Trace material claims, links, examples, and commands to their sources. For every in-scope checklist item, record a finding, checked-clean evidence, or an inapplicability reason. Treat unsupported suspicion as an investigation question, not a confirmed finding.
 
 ### 3. Report before fixing
 
-- Present findings using `Output`. If the request is audit-only, stop after the report.
+- Present findings using `## Report`. If the request is review-only, stop after the report.
 - Fix only when requested. Ask before deleting documentation, changing accepted records, or broadening the audited scope.
 
 ### 4. Fix and verify
@@ -58,10 +28,10 @@ Never edit documents during an audit-only request. Do not change decisions, spec
 - Correct only confirmed documentation defects in scope; preserve intended meaning and clearly distinguish facts, accepted commitments, proposals, and assumptions.
 - Re-run applicable checks, recheck changed claims and links, then report fixes, what remains, verification results, coverage, and updated scores.
 
-## Output
+## Report
 
 ```markdown
-## Audit findings
+## Review findings
 
 | #   | Location          | Severity | Dimension                     | Issue                                                                                                                 | Solution                              |
 | --- | ----------------- | -------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |

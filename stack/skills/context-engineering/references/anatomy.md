@@ -33,7 +33,7 @@ metadata:
 ---
 ```
 
-- `name`: at most 64 lowercase letters, digits, and single hyphens, with no leading or trailing hyphen. Make it verb-first, `<verb>-<object>`, so the name states the task the skill performs, for example `design-report` and `audit-report`. Match the folder name, the title (`# Design Report`), and any slash command to it.
+- `name`: at most 64 lowercase letters, digits, and single hyphens, with no leading or trailing hyphen. Name a rule-owning skill, which applies its rules in write and review modes, by its topic as a noun phrase (`api-design`, `release-notes`); name a single-task procedure verb-first, `<verb>-<object>` (`create-jira-ticket`), so the name states the one task it performs. Avoid vague (`helper`, `utils`), overly generic (`documents`), and reserved (`claude`, `anthropic`) names. Match the folder name, the title (`# Api Design`), and any slash command to it.
 - `description`: at most 1024 characters in a double-quoted scalar, so colons stay valid; write it per `writing.md`. Drop the "Requires" sentence when there is no prerequisite.
 - `license`, `metadata.author`, and `metadata.repository`: always set, so installed copies stay attributable.
 - `metadata.version`: a semantic version, bumped on contract changes per the repository's versioning rule.
@@ -48,15 +48,23 @@ Use these level-two headings in this order and no others; omit optional ones tha
 2. `## Prerequisite`: exactly when `metadata.requires` is set.
 3. `## Acronym glossary` (optional): expand each bare acronym once, in the skill that owns it; dependents reuse their prerequisite's glossary, and shared acronyms keep identical expansions.
 4. `## Workflow`: steps as `### 1. <Step>`, numbered in execution order; each step names the reference to load and when. Put each constraint in the step it governs; state constraints that span every step once, before step 1.
-5. `## Output`: what the agent returns when done, with required items, omissions, and any report template; keep response templates here, not in `assets/`.
+5. `## Output`: what the agent returns when done, per mode, with required items, omissions, and any report template; keep response templates here or in the mode reference that owns them, not in `assets/`.
 6. `## Example`: one short request and the response its `## Output` section defines.
 7. `## Missing rule?` (optional, rule-owning skills): report the gap and point at the skill's non-normative sources reference.
+
+## Modes
+
+A skill that both writes and reviews the same artifact keeps both modes in one skill, so rules and checks share one owner and one install.
+
+- Make workflow step 1 choose the mode from the request: write (create or change) or review (assess, report, then fix only on request). List the steps each mode runs.
+- When a request fits both or neither, ask one question before loading any reference; never edit in review mode before the report.
+- Put mode-only procedure in references prefixed by the mode (`review.md` for steps, report, and fix policy; `review-checklist.md` for dimensions, evidence, severity, and scoring). Load them only in that mode, so write requests never pay for review context; each checklist dimension names its owning rule reference.
 
 ## Prerequisite section
 
 State, in order:
 
-1. Name each prerequisite in `metadata.requires` and explain that version bounds apply where declared; mention glossary reuse when relevant.
+1. Name each prerequisite in `metadata.requires`, the modes that need it, and that version bounds apply where declared; mention glossary reuse when relevant.
 2. If a prerequisite is missing or too old for its declared bound, stop before doing the work and ask the user to install or update it.
 3. Show each prerequisite's install command in a fenced block, using its verified source and the repository's documented installer.
 4. Never install without explicit approval; after approval, install or load the prerequisite, verify its declared version when applicable, and resume. Never continue with partial work.

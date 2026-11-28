@@ -4,9 +4,9 @@ What to write and where it lives. `anatomy.md` owns the file shape; `evaluation.
 
 ## Ownership
 
-- Give each rule one canonical owner. Put repository commands and overrides in `AGENTS.md`; skill workflow, output, and internal precedence in `SKILL.md`; detailed rules in the owning skill's reference; audit evidence, severity, and scoring in the audit skill's checklist. Link to the owner instead of restating its rule.
+- Give each rule one canonical owner. Put repository commands and overrides in `AGENTS.md`; skill workflow, output, and internal precedence in `SKILL.md`; detailed rules in the owning skill's reference; review procedure in the skill's `review.md` and review evidence, severity, and scoring in its `review-checklist.md`. Link to the owner instead of restating its rule.
 - Keep cross-reference summaries non-normative. Edit the owner first, then update its consumers; when the contract changes, update version metadata per the repository's versioning rule.
-- Split skills by trigger and workflow, not by size: a rule-owning skill holds the rules; a procedure skill, such as an audit, declares it as a prerequisite and maps each check to the owning reference instead of copying rules. Name each skill verb-first (`anatomy.md`), and give such a pair the same object with a different verb (`design-<object>`, `audit-<object>`), so related skills read as a family.
+- Split skills by trigger and workflow, not by size. Keep one skill per domain: it owns the rules and applies them in write and review modes (`anatomy.md`), and its review checklist maps each check to the owning rule reference instead of copying rules. Do not split a domain's rules and their review into separate skills: they always load together.
 - Mention only the skill itself and its declared prerequisites, so each skill installs and runs alone. State scope boundaries by artifact (for example, "application code is out of scope"), not by sibling skill; skill descriptions and repository files such as `AGENTS.md` route between skills.
 - Keep copied instructions only when consumers need standalone artifacts, such as generated repositories. Name the canonical source and guard shared sections against drift with an automated comparison; do not replace required standalone text with links to files the consumer will not have.
 

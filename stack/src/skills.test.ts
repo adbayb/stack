@@ -19,7 +19,8 @@ const QUOTED_DESCRIPTION = /^description:\s*"(?:[^"\\]|\\.)*"$/mu;
 const MAX_DESCRIPTION_LENGTH = 1024;
 const MAX_SKILL_NAME_LENGTH = 64;
 const MAX_MARKDOWN_LINES = 100;
-const NON_AUDIT_SKILL_REFERENCES = new Set(["sources.md"]);
+const NON_RULE_REFERENCES = new Set(["sources.md"]);
+const REVIEW_REFERENCE = /^review(?:-[a-z0-9-]+)?\.md$/u;
 const PREREQUISITE = /^([a-z0-9]+(?:-[a-z0-9]+)*)(?: >=(\d+\.\d+\.\d+))?$/u;
 const LEVEL_TWO_HEADING = /^## (.+)$/gmu;
 const WORKFLOW_SECTION = /(?:^|\n)## Workflow\n([\s\S]*?)(?=\n## |$)/u;
@@ -51,7 +52,7 @@ const BANNED_GLYPHS: BannedGlyph[] = [
 	["stray byte-order mark (U+FEFF)", "\uFEFF"],
 ];
 
-/** Level-two SKILL.md sections, in the order `design-skill` reference `anatomy.md` defines. */
+/** Level-two SKILL.md sections, in the order `context-engineering` reference `anatomy.md` defines. */
 const SKILL_SECTIONS = [
 	"Prerequisite",
 	"Acronym glossary",
@@ -63,11 +64,11 @@ const SKILL_SECTIONS = [
 
 const REQUIRED_SKILL_SECTIONS = ["Workflow", "Output", "Example"] as const;
 
-/** Audit skills, the rule-owning skill each one requires, and their checklist dimension count. */
-const AUDIT_SKILLS = [
-	{ name: "audit-software", dimensions: 7, owner: "design-software" },
-	{ name: "audit-skill", dimensions: 6, owner: "design-skill" },
-	{ name: "audit-document", dimensions: 6, owner: "design-document" },
+/** Skills with a review mode and their review checklist dimension count. */
+const REVIEW_SKILLS = [
+	{ name: "software-design", dimensions: 7 },
+	{ name: "context-engineering", dimensions: 6 },
+	{ name: "technical-writing", dimensions: 6 },
 ] as const;
 
 const EXTERNAL_SKILLS = new Map<string, { repository: string; version: string }>([
@@ -203,7 +204,7 @@ describe("skills", () => {
 		}
 	});
 
-	test("should follow the shared design-skill anatomy in every SKILL.md", () => {
+	test("should follow the shared context-engineering anatomy in every SKILL.md", () => {
 		for (const path of getSkillPaths()) {
 			const { body, frontmatter, sections, steps } = getSkillAnatomy(path);
 			const title = getSkillTitle(basename(dirname(path)));
@@ -316,26 +317,30 @@ describe("skills", () => {
 		}
 	});
 
-	test("should map audit checklists to the rules of their declared owner", () => {
-		for (const { name, dimensions, owner } of AUDIT_SKILLS) {
+	test("should route review mode to review references mapped to the skill's rule references", () => {
+		for (const { name, dimensions } of REVIEW_SKILLS) {
 			const skill = getSkillContent(name);
-			const checklist = getChecklistContent(name);
-			const corpus = `${skill}\n${checklist}`;
+			const review = getReferenceContent(name, "review.md");
+			const checklist = getReferenceContent(name, "review-checklist.md");
+			const ruleReferences = getRuleReferences(name);
 
-			expect(
-				getRequiredSkills(name),
-				`${name} must require \`${owner}\`, the owner of the rules it audits.`,
-			).toContain(owner);
-
-			expect(skill, `${name} must not duplicate the ${owner} glossary.`).not.toContain(
-				"## Acronym glossary",
+			expect(skill, `${name} must choose the mode in workflow step 1.`).toContain(
+				"### 1. Choose the mode",
 			);
 
-			for (const reference of getAuditReferences(owner)) {
+			expect(skill, `${name} must route review mode to \`references/review.md\`.`).toContain(
+				"references/review.md",
+			);
+
+			expect(review, `${name} review steps must load \`review-checklist.md\`.`).toContain(
+				"`review-checklist.md`",
+			);
+
+			for (const reference of ruleReferences) {
 				expect(
-					corpus,
-					`${name} must map \`${owner}\` reference \`${reference}\` from SKILL.md or checklist.md.`,
-				).toContain(`\`${owner}\` reference \`${reference}\``);
+					checklist,
+					`${name} review checklist must map rule reference \`${reference}\`.`,
+				).toContain(`\`${reference}\``);
 			}
 
 			const sections = checklist.split(/^## /mu).filter((section) => {
@@ -345,12 +350,12 @@ describe("skills", () => {
 			expect(sections).toHaveLength(dimensions);
 
 			for (const section of sections) {
+				const reference = getDimensionRuleReference(section);
+
 				expect(
-					section,
-					`${name} checklist dimension ${section.slice(0, 1)} must point at a ${owner} reference.`,
-				).toMatch(
-					new RegExp(`^Rules: \`${owner}\` reference \`[A-Za-z0-9-]+\\.md\``, "mu"),
-				);
+					ruleReferences,
+					`${name} checklist dimension ${section.slice(0, 1)} must point at a rule reference.`,
+				).toContain(reference);
 			}
 		}
 	});
@@ -378,14 +383,14 @@ describe("skills", () => {
 		}
 	});
 
-	test("should bundle the README template used by design-document", () => {
+	test("should bundle the README template used by technical-writing", () => {
 		const template = readFileSync(
-			resolve(SKILLS_DIRECTORY, "design-document/assets/README.template.md"),
+			resolve(SKILLS_DIRECTORY, "technical-writing/assets/README.template.md"),
 			"utf8",
 		);
 
 		const readmeGuide = readFileSync(
-			resolve(SKILLS_DIRECTORY, "design-document/references/readme-template.md"),
+			resolve(SKILLS_DIRECTORY, "technical-writing/references/readme-template.md"),
 			"utf8",
 		);
 
@@ -542,10 +547,10 @@ const getReferenceFiles = (directory: string) => {
 	);
 };
 
-// Non-normative sources are not audit dimensions.
-const getAuditReferences = (owner: string) => {
-	return getReferenceFiles(resolve(SKILLS_DIRECTORY, owner)).filter((reference) => {
-		return !NON_AUDIT_SKILL_REFERENCES.has(reference);
+// Review references and non-normative sources are not review dimensions.
+const getRuleReferences = (skill: string) => {
+	return getReferenceFiles(resolve(SKILLS_DIRECTORY, skill)).filter((reference) => {
+		return !NON_RULE_REFERENCES.has(reference) && !REVIEW_REFERENCE.test(reference);
 	});
 };
 
@@ -613,8 +618,12 @@ const getPrerequisiteMetadata = (skill: string) => {
 	return externalSkill;
 };
 
-const getChecklistContent = (skill: string) => {
-	return readFileSync(resolve(SKILLS_DIRECTORY, skill, "references", "checklist.md"), "utf8");
+const getDimensionRuleReference = (section: string) => {
+	return /^Rules: `([A-Za-z0-9-]+\.md)`/mu.exec(section)?.[1] ?? "";
+};
+
+const getReferenceContent = (skill: string, reference: string) => {
+	return readFileSync(resolve(SKILLS_DIRECTORY, skill, "references", reference), "utf8");
 };
 
 const getSkillTitle = (skill: string) => {
