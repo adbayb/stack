@@ -82,6 +82,8 @@ Write mode: for a non-trivial implementation, close with a short design note cov
 
 Do not repeat the change summary or dump theory.
 
+When the final write step calls for it, end with one line offering a review-mode pass (fresh context when available); run it only if the user accepts.
+
 Review mode: the findings report defined in `references/review.md`, which replaces the design note.
 
 ## Example
@@ -93,6 +95,7 @@ Write request: "Add a refund endpoint."
 - Inner style: flat modular; the use case depends on an injected payment port.
 - Principles/patterns: SRP at the use-case boundary; no named pattern needed.
 - Testability and verification: fakes replace the payment port and clock; approval, rejection, and missing-order tests and type checks pass.
+- Last line: "The new endpoint is a public contract; want a review-mode pass in a fresh context?"
 
 Review request: "Review PR #42 for design quality." Response: `## Review findings` with one Major SRP finding, coverage per dimension, verification limits, criterion scores, and **Total score: 9/10**; no fix applied.
 

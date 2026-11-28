@@ -83,6 +83,8 @@ Load only the references needed for the requested artifact and mode.
 
 Write mode: state the files created or updated, the sources or assumptions that materially shaped them, and applicable validation results. Identify unresolved gaps and checks not run; omit unchanged items.
 
+When the final write step calls for it, end with one line offering a review-mode pass (fresh context when available); run it only if the user accepts.
+
 Review mode: the findings report defined in `references/review.md`.
 
 ## Example

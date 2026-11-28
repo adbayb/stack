@@ -77,6 +77,8 @@ Write mode: close with a short skill note, also for draft-only work, omitting un
 - Files: skill files and consumers touched.
 - Verification: scenario walks and checks actually performed, with results; state plainly which checks were not run.
 
+When the final write step calls for it, end with one line offering a review-mode pass (fresh context when available); run it only if the user accepts.
+
 Review mode: the findings report defined in `references/review.md`.
 
 ## Example
