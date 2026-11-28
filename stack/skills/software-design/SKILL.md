@@ -38,7 +38,7 @@ Ask when a wrong guess is costly; otherwise choose the sensible default and stat
 
 ### 2. Shape the slice
 
-- Load `references/language-conventions.md` and `references/architecture-styles.md`; decide the target language's module, test, naming, and documentation conventions, then choose the slice boundary and inner style before writing code.
+- Load `references/language-conventions.md` and `references/architecture-styles.md`; decide the target language's module, test, naming, and documentation conventions, then choose the slice boundary and inner style before writing code. For a hexagonal or clean inner style, also load `references/hexagonal.md` or `references/clean-architecture.md`.
 - State the choice in one sentence.
 
 ### 3. Design the public surface
