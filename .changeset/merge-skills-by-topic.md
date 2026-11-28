@@ -9,3 +9,5 @@ Merge each design and audit skill pair into one topic-named skill with explicit 
 Each skill chooses its mode in workflow step 1 and asks when a request could mean writing or reviewing. Review procedure lives in `references/review.md` and `references/review-checklist.md`, loaded only in review mode. `context-engineering` owns the topic naming rule and the mode anatomy, and its review checklist links to the repository versioning rule instead of restating it.
 
 After a non-trivial write, each skill offers a review-mode pass in a fresh context instead of running it unprompted.
+
+`context-engineering` reference `anatomy.md` now owns the default skill versioning rule (one bump per release against the last published version; new, renamed, or merged skills start at `1.0.0`), and root `AGENTS.md` links to it instead of restating it.
