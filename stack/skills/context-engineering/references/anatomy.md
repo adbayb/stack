@@ -14,6 +14,7 @@ The shared shape of every skill. The Agent Skills specification is the floor; th
 
 - The folder name equals the frontmatter `name`.
 - Link every reference from `SKILL.md` by its relative path, stating when to load it; keep references one level deep.
+- Name files for their content (`form-validation-rules`, not `doc2`) and use forward slashes in every path.
 - Keep repository docs (readme, changelog, install guides) out of the skill folder.
 
 ## Frontmatter
@@ -33,8 +34,8 @@ metadata:
 ---
 ```
 
-- `name`: at most 64 lowercase letters, digits, and single hyphens, with no leading or trailing hyphen. Name a rule-owning skill, which applies its rules in write and review modes, by its topic as a noun phrase (`api-design`, `release-notes`); name a single-task procedure verb-first, `<verb>-<object>` (`create-jira-ticket`), so the name states the one task it performs. Avoid vague (`helper`, `utils`), overly generic (`documents`), and reserved (`claude`, `anthropic`) names. Match the folder name, the title (`# Api Design`), and any slash command to it.
-- `description`: at most 1024 characters in a double-quoted scalar, so colons stay valid; write it per `writing.md`. Drop the "Requires" sentence when there is no prerequisite.
+- `name`: at most 64 lowercase letters, digits, and single hyphens, with no leading or trailing hyphen and no XML tags. Name a rule-owning skill, which applies its rules in write and review modes, by its topic as a noun phrase (`api-design`, `release-notes`); name a single-task procedure verb-first, `<verb>-<object>` (`create-jira-ticket`), so the name states the one task it performs. Avoid vague (`helper`, `utils`), overly generic (`documents`), and reserved (`claude`, `anthropic`) names. Match the folder name, the title (`# Api Design`), and any slash command to it.
+- `description`: nonempty, at most 1024 characters, no XML tags, in a double-quoted scalar, so colons stay valid; write it per `writing.md`. Drop the "Requires" sentence when there is no prerequisite.
 - `license`, `metadata.author`, and `metadata.repository`: always set, so installed copies stay attributable.
 - `metadata.version`: a semantic version. Follow the repository's versioning rule; without one, bump once per release against the last published version: patch for wording, minor for an added rule, reference, or mode, and major for a removed or renamed rule, workflow, mode, or prerequisite. Unreleased changes share one bump; a new, renamed, or merged skill starts at `1.0.0`.
 - `metadata.requires`: optional nonempty array of hard prerequisite skill names, each optionally followed by `>=<major>.<minor>.<patch>`. Use the lowest version within the prerequisite's current major that provides every required rule and reference when it publishes version metadata; otherwise omit the bound. Declare all prerequisites in this array regardless of install source.

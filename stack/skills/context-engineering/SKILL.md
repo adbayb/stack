@@ -27,6 +27,8 @@ When blocked, return only a prerequisite notice naming what is missing, with **S
 ## Acronym glossary
 
 - **HTML**: HyperText Markup Language.
+- **MCP**: Model Context Protocol.
+- **XML**: Extensible Markup Language.
 
 ## Workflow
 

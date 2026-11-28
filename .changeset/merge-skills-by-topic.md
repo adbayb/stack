@@ -11,3 +11,5 @@ Each skill chooses its mode in workflow step 1 and asks when a request could mea
 After a non-trivial write, each skill offers a review-mode pass in a fresh context instead of running it unprompted.
 
 `context-engineering` reference `anatomy.md` now owns the default skill versioning rule (one bump per release against the last published version; new, renamed, or merged skills start at `1.0.0`), and root `AGENTS.md` links to it instead of restating it.
+
+`context-engineering` applies the applicable Anthropic skill authoring best practices: conciseness, specificity matched to fragility, defaults over option menus, consistent terminology, timeless instructions, feedback loops and plan-validate-execute, script and dependency guidance, descriptive file names, third-person descriptions, baseline-first evaluations, navigation observation, and multi-model testing.
