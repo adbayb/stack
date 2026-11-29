@@ -1,5 +1,33 @@
 # @adbayb/stack
 
+## 3.9.0
+
+### Minor Changes
+
+- [#207](https://github.com/adbayb/stack/pull/207) [`3f0c959`](https://github.com/adbayb/stack/commit/3f0c95960aa4a15a24e35dceac6a7dbf8d5a2d47) Thanks [@adbayb](https://github.com/adbayb)! - Link Agent Skills into `.claude/skills` in addition to `.agents/skills` in scaffolded projects so Claude Code discovers them.
+
+- [#212](https://github.com/adbayb/stack/pull/212) [`d826f3e`](https://github.com/adbayb/stack/commit/d826f3e0cd56b4cb40789b3f1ec2edd944baf39c) Thanks [@adbayb](https://github.com/adbayb)! - Merge each design and audit skill pair into one topic-named skill with explicit write and review modes, and reset skill versions to `1.0.0`.
+
+    **Breaking for skill installs**: `software-design` and `software-audit` -> `software-design`; `skill-design` and `skill-audit` -> `context-engineering`; `document-design` and `document-audit` -> `technical-writing`. Reinstall with the new names, for example `pnpm dlx skills add adbayb/stack --skill context-engineering -g`, and remove the audit skills.
+
+    Each skill chooses its mode in workflow step 1 and asks when a request could mean writing or reviewing. Review procedure lives in `references/review.md` and `references/review-checklist.md`, loaded only in review mode. `context-engineering` owns the topic naming rule and the mode anatomy, and its review checklist links to the repository versioning rule instead of restating it.
+
+    After a non-trivial write, each skill offers a review-mode pass in a fresh context instead of running it unprompted.
+
+    `context-engineering` reference `anatomy.md` now owns the default skill versioning rule (one bump per release against the last published version; new, renamed, or merged skills start at `1.0.0`), and root `AGENTS.md` links to it instead of restating it.
+
+    `context-engineering` applies the applicable Anthropic skill authoring best practices: conciseness, specificity matched to fragility, defaults over option menus, consistent terminology, timeless instructions, feedback loops and plan-validate-execute, script and dependency guidance, descriptive file names, third-person descriptions, baseline-first evaluations, navigation observation, and multi-model testing.
+
+- [#209](https://github.com/adbayb/stack/pull/209) [`bcd825f`](https://github.com/adbayb/stack/commit/bcd825fec9dda3065ec8f3d9ea360a40c2add30d) Thanks [@adbayb](https://github.com/adbayb)! - Add `stack migrate` to bump `@adbayb/stack` to its latest version and 3-way merge its template changes into the project, and a `template` check (part of `stack check`) that fails while those changes are pending.
+
+### Patch Changes
+
+- [#211](https://github.com/adbayb/stack/pull/211) [`76a23b0`](https://github.com/adbayb/stack/commit/76a23b0189ce169c345e71961070c9e0620ade90) Thanks [@adbayb](https://github.com/adbayb)! - Fix the conventional commit workflow in repositories whose default workflow token is read-only: declare the `pull-requests: read` permission the title check needs, and drop the error comment steps, since the failed check already reports the error in its log.
+
+- [`1b800dd`](https://github.com/adbayb/stack/commit/1b800dd8392a566ef3526e41ab2ea5d92880d4da) Thanks [@adbayb](https://github.com/adbayb)! - Update dependencies including changeset and oxc ecosystem.
+
+- [#210](https://github.com/adbayb/stack/pull/210) [`f4b0003`](https://github.com/adbayb/stack/commit/f4b0003e89ad92dc47c7d2ab0f9fc09ad7eeea53) Thanks [@adbayb](https://github.com/adbayb)! - Allow `set` in the `software-design` naming convention for plain value assignment, while domain state changes keep intention verbs (`refundOrder`, not `setStatus`).
+
 ## 3.8.2
 
 ### Patch Changes
