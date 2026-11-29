@@ -4,6 +4,7 @@ Check a skill against realistic requests before shipping a change. Scale effort 
 
 ## Scenario set
 
+- For a new skill, build at least three scenarios and run them without the skill first, so instructions target observed gaps instead of assumed ones; then write the minimum that closes them.
 - Write 2 or 3 realistic requests per workflow branch, phrased the way users ask: concrete paths, partial context, casual wording.
 - Add near misses: requests that share vocabulary but belong to another skill or to no skill.
 - Cover each blocked path: missing prerequisite, missing input, and out-of-scope target.
@@ -26,6 +27,8 @@ When behavior matters (a new skill, a changed workflow, or a disputed result), r
 
 - Write objective assertions before reading results; leave subjective qualities to human review.
 - Read transcripts, not only outputs: remove instructions that cause wasted work, and move helpers that every run rewrites into `scripts/`.
+- Watch how the agent navigates: an unexpected read order or missed reference means a weak route; a reference read on every run belongs in `SKILL.md`; a file never read should be cut or signaled better.
+- Test with every model the skill targets: smaller models may need more guidance, larger ones may over-explain or skip routed steps.
 
 ## Trigger checks
 

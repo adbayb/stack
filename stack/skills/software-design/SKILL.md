@@ -1,16 +1,16 @@
 ---
 name: software-design
-description: "Design and write readable, maintainable, testable clean code. Use whenever creating or changing code, APIs, classes, modules, features, or project structure, even when the user never mentions architecture, SOLID, design patterns, hexagonal, vertical slice, or clean code. Enforces minimal API surface, SOLID/GRASP, cohesion/coupling, justified patterns, and one owner per piece of knowledge."
+description: "Design, write, and review readable, maintainable, testable clean code. Use whenever creating or changing code, APIs, classes, modules, features, or project structure, even when the user never mentions architecture, SOLID, design patterns, hexagonal, vertical slice, or clean code, and whenever asked to review, audit, assess, or score code, a slice, module, repo, or pull request for design quality: tech debt, code smells, SOLID violations, bloated APIs, tight coupling, or hexagonal/clean/vertical-slice compliance. Enforces minimal API surface, SOLID/GRASP, cohesion/coupling, justified patterns, and one owner per piece of knowledge; reviews report findings before any fix."
 license: MIT
 metadata:
     author: adbayb
     repository: adbayb/stack
-    version: "1.3.0"
+    version: "1.0.0"
 ---
 
 # Software Design
 
-Apply to every non-trivial code change, not only when the user asks for architecture. Non-trivial means a behavior, API, structure, dependency, security, or business-rule change; mechanical edits, formatting, and config-only changes without behavior impact are exempt. Repo rules override this skill; references win over this file on rule conflicts.
+Own the code design rules and apply them in two modes: write (create or change code) and review (assess existing code or a diff, report findings, then fix only on request). Write mode covers every non-trivial code change, not only architecture requests: a behavior, API, structure, dependency, security, or business-rule change; mechanical edits, formatting, and config-only changes without behavior impact are exempt. Agent instructions are out of scope: in mixed changes, check instruction files only as consumers of a changed code contract. Repo rules override this skill; rule references win over this file and the review references on rule conflicts.
 
 ## Acronym glossary
 
@@ -28,40 +28,51 @@ Bare acronyms are expanded once here; references rely on this glossary.
 
 ## Workflow
 
-Follow in order; skip only with a reason. Ask when a wrong guess is costly; otherwise choose the sensible default and state it.
+Ask when a wrong guess is costly; otherwise choose the sensible default and state it. Skip a step only with a reason.
 
-### 1. Shape the slice
+### 1. Choose the mode
+
+- Write: the user asks to build, add, change, fix, or refactor code. Run steps 2 to 7 in order and never load the `review` references.
+- Review: the user asks to review, audit, assess, or score existing code or a pull request. Run step 8 only; it loads the rule references each check needs.
+- Unclear (for example "look at `src/refund/`" or "what about this module?"): ask one question before loading any reference, such as "Should I review it and report findings first, or change the code directly?" Never edit code in review mode before the report.
+
+### 2. Shape the slice
 
 - Load `references/language-conventions.md` and `references/architecture-styles.md`; decide the target language's module, test, naming, and documentation conventions, then choose the slice boundary and inner style before writing code.
 - State the choice in one sentence.
 
-### 2. Design the public surface
+### 3. Design the public surface
 
 - Load `references/api-surface.md` before adding or changing a public API, domain invariant, value representation, persistence contract, or transaction boundary.
 - Load the naming convention in `references/clean-code.md` before naming new functions, types, or modules, public or internal.
 
-### 3. Assign responsibilities
+### 4. Assign responsibilities
 
 - Load `references/solid-grasp.md` before defining classes, modules, interfaces, or dependencies.
 
-### 4. Keep it simple and decoupled
+### 5. Keep it simple and decoupled
 
 - Load `references/cohesion-coupling.md` for sharing, collaboration, resource ownership, and retry safety.
 - Keep larger cleanups separate from the current change.
 
-### 5. Use patterns only for present pain
+### 6. Use patterns only for present pain
 
 - Load `references/patterns.md` before introducing a named pattern.
 
-### 6. Make it clean, tested, secure
+### 7. Make it clean, tested, secure
 
 - Load `references/clean-code.md`, `references/testing-refactoring.md`, and `references/security.md` before finishing.
 - Scan `references/smells-antipatterns.md` against touched code.
 - Run relevant tests and record verification.
+- For a non-trivial contract change (public API, cross-slice dependency, or security), offer a review-mode pass, run in a fresh context when available; do not run it unprompted.
+
+### 8. Review
+
+- Load `references/review.md` and follow its steps: scope, detect with `references/review-checklist.md`, report, fix only when asked, and verify.
 
 ## Output
 
-For a non-trivial implementation, close with a short design note covering the relevant items below; omit unchanged or inapplicable items.
+Write mode: for a non-trivial implementation, close with a short design note covering the relevant items below; omit unchanged or inapplicable items.
 
 - Slice: capability and location.
 - API surface: what is newly public and why nothing more was added.
@@ -71,15 +82,22 @@ For a non-trivial implementation, close with a short design note covering the re
 
 Do not repeat the change summary or dump theory.
 
+When the final write step calls for it, end with one line offering a review-mode pass (fresh context when available); run it only if the user accepts.
+
+Review mode: the findings report defined in `references/review.md`, which replaces the design note.
+
 ## Example
 
-Request: "Add a refund endpoint."
+Write request: "Add a refund endpoint."
 
 - Slice: `src/refund/` owns the use case end to end.
 - API surface: `refundOrder(input: RefundOrderInput): Result<Refund>`; no speculative flags or routes.
 - Inner style: flat modular; the use case depends on an injected payment port.
 - Principles/patterns: SRP at the use-case boundary; no named pattern needed.
 - Testability and verification: fakes replace the payment port and clock; approval, rejection, and missing-order tests and type checks pass.
+- Last line: "The new endpoint is a public contract; want a review-mode pass in a fresh context?"
+
+Review request: "Review PR #42 for design quality." Response: `## Review findings` with one Major SRP finding, coverage per dimension, verification limits, criterion scores, and **Total score: 9/10**; no fix applied.
 
 ## Missing rule?
 
