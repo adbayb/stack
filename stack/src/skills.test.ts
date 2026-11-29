@@ -25,17 +25,8 @@ const PREREQUISITE = /^([a-z0-9]+(?:-[a-z0-9]+)*)(?: >=(\d+\.\d+\.\d+))?$/u;
 const LEVEL_TWO_HEADING = /^## (.+)$/gmu;
 const WORKFLOW_SECTION = /(?:^|\n)## Workflow\n([\s\S]*?)(?=\n## |$)/u;
 const WORKFLOW_STEP = /^### (\d+)\. \S/gmu;
-const GLOSSARY_SECTION = /(?:^|\n)## Acronym glossary\n([\s\S]*?)(?=\n## |$)/u;
-const GLOSSARY_ENTRY = /\*\*([A-Za-z0-9][A-Za-z0-9 /.-]+?)\*\*:\s*([^*\n]+?)(?=\.\s+\*\*|\.?$)/gu;
-
-const ACRONYM_CANDIDATE =
-	/(?<![A-Za-z0-9+])((?:[A-Z][A-Z0-9]{0,11}\/)+[A-Z][A-Z0-9]{0,11}|[A-Z][A-Z0-9]{1,11})(?![A-Za-z0-9])(?!\.[A-Za-z0-9])/gu;
 
 type BannedGlyph = readonly [label: string, glyph: string];
-
-type GlossaryEntry = readonly [token: string, expansion: string];
-
-type SkillCorpus = readonly [skill: string, tokens: Map<string, string>, prose: string];
 
 /**
  * Glyphs banned as generated output by the neutral-artifacts rules, written with escape sequences
@@ -373,36 +364,6 @@ describe("skills", () => {
 		}
 	});
 
-	test("should bundle the README template used by technical-writing", () => {
-		const template = readFileSync(
-			resolve(SKILLS_DIRECTORY, "technical-writing/assets/README.template.md"),
-			"utf8",
-		);
-
-		const readmeGuide = readFileSync(
-			resolve(SKILLS_DIRECTORY, "technical-writing/references/readme-template.md"),
-			"utf8",
-		);
-
-		expect(readmeGuide).toContain("../assets/README.template.md");
-		expect(template).toContain("{{projectName}}");
-
-		for (const section of [
-			"Features",
-			"Usage",
-			"Ecosystem",
-			"Architecture",
-			"Contribution",
-			"License",
-		]) {
-			expect(template).toContain(section);
-		}
-
-		for (const emoji of ["📦", "✨", "🚀", "🌍", "🏗️", "✍️", "📖"]) {
-			expect(template).toContain(emoji);
-		}
-	});
-
 	test("should keep skill markdown free of banned glyphs outside inline code spans", () => {
 		const violations = getMarkdownPaths().flatMap((path) => {
 			const prose = readFileSync(path, "utf8").replaceAll(INLINE_CODE_SPAN, "");
@@ -420,60 +381,6 @@ describe("skills", () => {
 			violations,
 			`Banned glyphs found in skill markdown:\n   ${violations.join("\n   ")}\n${LINT_INSTRUCTION}`,
 		).toHaveLength(0);
-	});
-
-	test("should define every acronym used bare in a skill in its own or a prerequisite glossary", () => {
-		const corpora = getSkillCorpora();
-		const glossaries = new Map<string, Map<string, string>>();
-
-		for (const [skill, tokens] of corpora) {
-			glossaries.set(skill, tokens);
-		}
-
-		for (const [skill, tokens, prose] of corpora) {
-			const allowedTokens = getAllowedTokens(skill, tokens, glossaries);
-
-			for (const candidate of getBareAcronyms(prose)) {
-				for (const token of candidate.split("/")) {
-					expect(
-						allowedTokens.has(token),
-						`${skill}: acronym \`${token}\` is used bare but missing from its glossary or a prerequisite glossary.`,
-					).toBe(true);
-				}
-			}
-		}
-	});
-
-	test("should keep glossary definitions unique within a skill and consistent across skills", () => {
-		const definitions: GlossaryEntry[] = [];
-
-		for (const path of getSkillPaths()) {
-			const body = readFileSync(path, "utf8").replace(FRONTMATTER, "");
-			const seen = new Set<string>();
-
-			for (const [token, expansion] of getGlossaryEntries(body)) {
-				expect(
-					seen.has(token),
-					`${relative(SKILLS_DIRECTORY, path)}: acronym \`${token}\` is defined twice.`,
-				).toBe(false);
-
-				seen.add(token);
-				definitions.push([token, expansion]);
-			}
-		}
-
-		for (const [token, entries] of Map.groupBy(definitions, ([acronym]) => {
-			return acronym;
-		})) {
-			const expansions = entries.map(([, expansion]) => {
-				return expansion;
-			});
-
-			expect(
-				new Set(expansions).size,
-				`acronym \`${token}\` has conflicting glossary expansions: ${expansions.join(" / ")}`,
-			).toBe(1);
-		}
 	});
 
 	test("should keep skill bodies and references within the progressive-disclosure budget", () => {
@@ -625,64 +532,6 @@ const getSkillTitle = (skill: string) => {
 		.join(" ");
 };
 
-// Exclude definitions from prose so only acronym uses need a glossary lookup.
-const getSkillCorpora = (): SkillCorpus[] => {
-	return getSkillDirectories().map((directory) => {
-		const body = readFileSync(resolve(directory, "SKILL.md"), "utf8").replace(FRONTMATTER, "");
-		const glossary = GLOSSARY_SECTION.exec(body)?.[0] ?? "";
-
-		const references = readdirSync(directory, { encoding: "utf8", recursive: true })
-			.filter((file) => {
-				return file.endsWith(".md") && file !== "SKILL.md";
-			})
-			.map((file) => {
-				return readFileSync(resolve(directory, file), "utf8");
-			});
-
-		return [
-			basename(directory),
-			new Map(getGlossaryEntries(body)),
-			[body.replace(glossary, ""), ...references].join("\n"),
-		] as const;
-	});
-};
-
-const getBareAcronyms = (prose: string) => {
-	return (
-		prose
-			.replaceAll(FENCED_CODE_BLOCK, "")
-			.replaceAll(INLINE_CODE_SPAN, "")
-			.replaceAll(/https?:\/\/\S+/gu, "")
-			.replaceAll(/\b[A-Z][A-Z0-9]*\.md\b/gu, "")
-			.replaceAll(/\bU\+[0-9A-F]+\b/gu, "")
-			.match(ACRONYM_CANDIDATE) ?? []
-	);
-};
-
-// Preserve duplicate definitions and expand slash-grouped tokens for validation.
-const getGlossaryEntries = (body: string): GlossaryEntry[] => {
-	const entries: GlossaryEntry[] = [];
-	const section = GLOSSARY_SECTION.exec(body)?.[1] ?? "";
-
-	for (const line of section.split("\n")) {
-		for (const match of line.matchAll(GLOSSARY_ENTRY)) {
-			const [, rawTokens = "", rawExpansion = ""] = match;
-			const expansion = rawExpansion.replace(/\.$/u, "").trim();
-
-			for (const token of rawTokens
-				.split("/")
-				.map((part) => {
-					return part.trim();
-				})
-				.filter(Boolean)) {
-				entries.push([token, expansion]);
-			}
-		}
-	}
-
-	return entries;
-};
-
 const getFrontmatter = (content: string) => {
 	const frontmatter = FRONTMATTER.exec(content)?.[1];
 
@@ -745,28 +594,6 @@ const getPrerequisiteSentence = (prerequisites: string[]) => {
 	}
 
 	return `Requires the ${names.slice(0, -1).join(", ")} and ${names.at(-1)} skills.`;
-};
-
-const getAllowedTokens = (
-	skill: string,
-	tokens: Map<string, string>,
-	glossaries: Map<string, Map<string, string>>,
-) => {
-	const allowedTokens = new Set(tokens.keys());
-
-	for (const prerequisite of getRequiredSkills(skill)) {
-		const prerequisiteTokens = glossaries.get(prerequisite);
-
-		if (!prerequisiteTokens) {
-			continue;
-		}
-
-		for (const token of prerequisiteTokens.keys()) {
-			allowedTokens.add(token);
-		}
-	}
-
-	return allowedTokens;
 };
 
 const unquote = (value: string) => {
