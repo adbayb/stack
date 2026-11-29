@@ -41,7 +41,7 @@ Flat-modular CLI glue: one folder per command, shared exec in helpers, no ports 
 - `stack/configs/{oxlint,oxfmt,typescript}/`: shared `@adbayb/stack` presets; root configs re-export/extend them.
 - `stack/templates/{single-project,multi-projects}/`: standalone scaffolds, excluded from lint. Root `AGENTS.md` owns shared instruction sections; update both copies, guarded by `stack/src/templates.test.ts`.
 - `stack/create/`: `@adbayb/create` wrapper (`workspace:^`); workspace members: `stack`, `stack/create`.
-- `stack/skills/` (`.agents/skills` and `.claude/skills` symlink here): published Agent Skills with write and review modes, guarded by `stack/src/skills.test.ts`: `context-engineering` (skills, agent instructions), `software-design` (code), `technical-writing` (docs). Version skills per `context-engineering` reference `anatomy.md`.
+- `stack/skills/` (pnpm links each skill into `.agents/skills` and `.claude/skills`): published Agent Skills with write and review modes, guarded by `stack/src/skills.test.ts`: `context-engineering` (skills, agent instructions), `software-design` (code), `technical-writing` (docs). Version skills per `context-engineering` reference `anatomy.md`.
 - Name new skills by topic noun phrase (`software-design`), not a mode verb (`design-`, `audit-`); reviews are a mode, not a paired skill.
 
 ## Code style guidelines
