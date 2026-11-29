@@ -14,14 +14,16 @@ Folder and file names below illustrate boundaries; apply the target language and
 
 ## Inside a slice
 
-| Situation                                                                            | Inner style                  | Layout hint                                                                                                            |
-| ------------------------------------------------------------------------------------ | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Same logic through swappable adapters/techs or contexts; hexagon tested in isolation | Hexagonal (ports & adapters) | `hexagon/ports/driver\|driven/`, `hexagon/<use-case>`, `adapters/<tech>/<port-name>`, `startup/<tech>`: `hexagonal.md` |
-| Business logic built on enterprise rules shared across apps/modules                  | Clean architecture           | `modules/<context>/src/<feature>/{use-cases,adapters,frameworks}/`, `hosts/<driver>`: `clean-architecture.md`          |
-| UI-driven with rich view state, thin domain logic                                    | MVVM / MVP                   | `view`, `viewmodel` (no I/O), `model`/ports for data                                                                   |
-| Single script, CRUD, glue (transaction script)                                       | Flat modular                 | one slice + tests; no ports ceremony                                                                                   |
+| Situation                                                                            | Inner style                  | Layout hint                                                                                                                     |
+| ------------------------------------------------------------------------------------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Same logic through swappable adapters/techs or contexts; hexagon tested in isolation | Hexagonal (ports & adapters) | `hexagon/{domain,ports/{driver,driven},use-cases}/`, `adapters/<tech>/<port-name>`, `startup/<tech>`: `hexagonal.md`            |
+| Business logic built on enterprise rules shared across apps/modules                  | Clean architecture           | `src/modules/<context>/<feature>/{use-cases,adapters,frameworks}/`, `src/shared`, `src/hosts/<driver>`: `clean-architecture.md` |
+| UI-driven with rich view state, thin domain logic                                    | MVVM / MVP                   | `view`, `viewmodel` (no I/O), `model`/ports for data                                                                            |
+| Single script, CRUD, glue (transaction script)                                       | Flat modular                 | one slice + tests; no ports ceremony                                                                                            |
 
 In layered styles, dependencies point inward: inner layers know nothing of outer layers, and adapters implement inner-owned ports. Flat slices need no artificial layers; keep their I/O explicit and testable.
+
+Hexagonal and Clean share the inward dependency rule and differ in organization: hexagonal for swappable technologies and drivers around one use-case set, Clean for strict layers, presenter-based output, and enterprise rules shared across modules (mapping table in `hexagonal.md`).
 
 After choosing Hexagonal or Clean, load its reference (`hexagonal.md` or `clean-architecture.md`) for structure, naming, rules, and a worked example.
 
