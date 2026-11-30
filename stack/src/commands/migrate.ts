@@ -1,3 +1,4 @@
+import { styleText } from "node:util";
 import { exec } from "termost";
 import { getStackCommand, logger, toShellArgument } from "../helpers";
 import { bumpStack, migrateTemplate } from "../template";
@@ -66,21 +67,30 @@ export const createMigrateCommand: CommandFactory = (program) => {
 					return;
 				}
 
-				logger.info(
-					`Updated files:\n   ${changes
-						.map(({ content, hasConflict, path }) => {
-							return `${path}${content === undefined ? " (removed)" : ""}${hasConflict ? " (conflict)" : ""}`;
-						})
-						.join("\n   ")}`,
-				);
+				const conflicts = changes.filter(({ hasConflict }) => {
+					return hasConflict;
+				});
 
-				if (
-					changes.some(({ hasConflict }) => {
-						return hasConflict;
-					})
-				) {
+				const merged = changes.filter(({ hasConflict }) => {
+					return !hasConflict;
+				});
+
+				if (merged.length > 0) {
+					logger.info(
+						`Merged cleanly:\n${formatChanges(merged, (line) => {
+							return styleText("green", line);
+						})}`,
+					);
+				}
+
+				if (conflicts.length > 0) {
 					logger.warn(
-						"Resolve the conflict markers, keeping local edits where they are intentional.",
+						`Conflicts to resolve (look for conflict markers, keep local edits where intentional):\n${formatChanges(
+							conflicts,
+							(line) => {
+								return styleText(["bold", "red"], line);
+							},
+						)}`,
 					);
 				}
 			},
@@ -92,4 +102,14 @@ export const createMigrateCommand: CommandFactory = (program) => {
 
 const label = (message: string) => {
 	return `${message} ⬆️`;
+};
+
+const formatChanges = (changes: TemplateChange[], style: (line: string) => string) => {
+	return changes
+		.map(({ content, path }) => {
+			return style(
+				`   ${content === undefined ? "- " : "• "}${path}${content === undefined ? " (removed)" : ""}`,
+			);
+		})
+		.join("\n");
 };
