@@ -85,12 +85,9 @@ export const createMigrateCommand: CommandFactory = (program) => {
 
 				if (conflicts.length > 0) {
 					logger.warn(
-						`Conflicts to resolve (look for conflict markers, keep local edits where intentional):\n${formatChanges(
-							conflicts,
-							(line) => {
-								return styleText(["bold", "red"], line);
-							},
-						)}`,
+						`Conflicts to resolve:\n${formatChanges(conflicts, (line) => {
+							return styleText(["bold", "red"], line);
+						})}`,
 					);
 				}
 			},
