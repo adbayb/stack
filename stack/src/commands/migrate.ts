@@ -104,9 +104,7 @@ const label = (message: string) => {
 const formatChanges = (changes: TemplateChange[], style: (line: string) => string) => {
 	return changes
 		.map(({ content, path }) => {
-			return style(
-				`   ${content === undefined ? "- " : "• "}${path}${content === undefined ? " (removed)" : ""}`,
-			);
+			return style(`   • ${path}${content === undefined ? " (removed)" : ""}`);
 		})
 		.join("\n");
 };
