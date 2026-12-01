@@ -1,5 +1,13 @@
 # @adbayb/stack
 
+## 3.9.1
+
+### Patch Changes
+
+- [#215](https://github.com/adbayb/stack/pull/215) [`fd3df7f`](https://github.com/adbayb/stack/commit/fd3df7ffc4aa38b38c9fc07e02756c480eec99fc) Thanks [@adbayb](https://github.com/adbayb)! - Split the `stack migrate` summary into a green "Merged cleanly" section and a red "Merged with conflicts to resolve" section so files needing manual resolution stand out.
+
+- [`9d4d021`](https://github.com/adbayb/stack/commit/9d4d021a4e2b5fdf2b856bfa3f9b08125c50df28) Thanks [@adbayb](https://github.com/adbayb)! - Update commitlint to v21.3.0.
+
 ## 3.9.0
 
 ### Minor Changes
