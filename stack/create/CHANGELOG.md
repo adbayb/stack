@@ -1,5 +1,12 @@
 # @adbayb/create
 
+## 3.9.2
+
+### Patch Changes
+
+- Updated dependencies [[`a6f50d2`](https://github.com/adbayb/stack/commit/a6f50d28ec16e32596fefcd55979815d5a6c150d), [`08a29f8`](https://github.com/adbayb/stack/commit/08a29f856220c061190b8ebab6e29177481edb58)]:
+    - @adbayb/stack@3.9.2
+
 ## 3.9.1
 
 ### Patch Changes
