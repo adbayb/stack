@@ -62,8 +62,8 @@
 	"dependencies": {
 		"@changesets/changelog-github": "^2.0.0",
 		"@changesets/cli": "^3.1.0",
-		"@commitlint/cli": "^21.2.4",
-		"@commitlint/config-conventional": "^21.2.4",
+		"@commitlint/cli": "^21.3.0",
+		"@commitlint/config-conventional": "^21.3.0",
 		"@e18e/eslint-plugin": "^0.8.1",
 		"@stylistic/eslint-plugin": "^6.0.1",
 		"eslint-plugin-perfectionist": "^5.14.0",
