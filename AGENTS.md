@@ -23,7 +23,7 @@ Root scripts are thin wrappers; use them, not raw tools.
 - `pnpm start` / `pnpm watch`: turbo start/watch runs (package-defined).
 - `pnpm migrate` -> `stack migrate`: bumps `@adbayb/stack` to latest, then 3-way merges its template changes; resolve conflict markers, keep intentional local edits.
 - `pnpm clean` -> `stack clean`: removes git-ignored files and `node_modules/.cache`; keeps installed dependencies/`.env*`; never hand-delete `dist/`.
-- `pnpm release:changelog` adds a changeset; `release:{version,snapshot,publish}` run only in `.github/workflows/continuous_delivery.yml`.
+- `pnpm release:changelog` adds a changeset; `release:{version,snapshot,publish}` run only in `.github/workflows/continuous-delivery.yml`.
 
 Focused: `pnpm check --filter <code|formatting> [files...]` (files only apply to these filters), `pnpm check --filter <dependency|template|commit>`, `pnpm fix [files...]`, `pnpm --filter <package> test`. CI: install -> build -> check -> test.
 
@@ -47,6 +47,8 @@ Flat-modular CLI glue: one folder per command, shared exec in helpers, no ports 
 ## Code style guidelines
 
 Use `pnpm fix` for formatting and lint autofixes; never hand-format.
+
+Name files/folders in kebab-case unless tooling-mandated (`README.md`).
 
 Design/style defaults: the `software-design` skill (SKILL.md + references). Load the repo copy when present; otherwise ask before installing it (`pnpm dlx skills add adbayb/stack --skill software-design -g`). Add repo-specific rules here; if it cannot load, follow local conventions and ask before structural changes.
 
