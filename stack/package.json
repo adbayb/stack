@@ -76,7 +76,7 @@
 	},
 	"devDependencies": {
 		"@types/node": "26.6.11",
-		"quickbundle": "3.2.2",
+		"quickbundle": "3.2.3",
 		"vitest": "5.1.2"
 	}
 }
