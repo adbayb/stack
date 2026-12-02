@@ -67,12 +67,16 @@ export const createMigrateCommand: CommandFactory = (program) => {
 					return;
 				}
 
+				const kept = changes.filter(({ type }) => {
+					return type === "keep";
+				});
+
 				const conflicts = changes.filter(({ hasConflict }) => {
 					return hasConflict;
 				});
 
-				const merged = changes.filter(({ hasConflict }) => {
-					return !hasConflict;
+				const merged = changes.filter(({ hasConflict, type }) => {
+					return !hasConflict && type !== "keep";
 				});
 
 				if (merged.length > 0) {
@@ -90,6 +94,17 @@ export const createMigrateCommand: CommandFactory = (program) => {
 						})}`,
 					);
 				}
+
+				if (kept.length > 0) {
+					logger.warn(
+						`Kept with local edits since the template change cannot apply (dropped or binary file), to review manually:\n${formatChanges(
+							kept,
+							(line) => {
+								return styleText("yellow", line);
+							},
+						)}`,
+					);
+				}
 			},
 			skip({ previousVersion }) {
 				return previousVersion !== undefined;
@@ -103,8 +118,16 @@ const label = (message: string) => {
 
 const formatChanges = (changes: TemplateChange[], style: (line: string) => string) => {
 	return changes
-		.map(({ content, path }) => {
-			return style(`   • ${path}${content === undefined ? " (removed)" : ""}`);
+		.map(({ content, path, previousPath }) => {
+			return style(`   • ${path}${formatSuffix(content, previousPath)}`);
 		})
 		.join("\n");
+};
+
+const formatSuffix = (content: string | undefined, previousPath: string | undefined) => {
+	if (content === undefined) {
+		return " (removed)";
+	}
+
+	return previousPath === undefined ? "" : ` (renamed from ${previousPath})`;
 };

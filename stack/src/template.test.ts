@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, mkdtemp, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { exec } from "termost";
@@ -14,6 +14,7 @@ import {
 	getTemplateChanges,
 	migrateTemplate,
 } from "./template";
+import type { Template } from "./template";
 
 vi.mock(import("termost"), async (importOriginal) => {
 	const original = await importOriginal();
@@ -98,14 +99,16 @@ describe("template", () => {
 			expect(change?.content).toMatch(/^\{\n\ta,\n<{7} settings\.json\n\tlocal,\n={7}\n/u);
 		});
 
-		test("should fail instead of overwriting a file that cannot be merged", async () => {
-			await expect(
-				getChanges({
-					base: { "image.bin": "a\n" },
-					next: { "image.bin": "b\n" },
-					project: { "image.bin": "\0binary" },
-				}),
-			).rejects.toThrow("Cannot merge binary files");
+		test("should keep binary files with local edits instead of merging them", async () => {
+			const changes = await getChanges({
+				base: { "image.bin": "a\n" },
+				next: { "image.bin": "b\n" },
+				project: { "image.bin": "\0binary" },
+			});
+
+			expect(changes).toStrictEqual([
+				{ content: "\0binary", hasConflict: false, path: "image.bin", type: "keep" },
+			]);
 		});
 
 		test("should add new template files but not restore locally removed ones", async () => {
@@ -129,6 +132,221 @@ describe("template", () => {
 
 			expect(changes).toStrictEqual([
 				{ content: undefined, hasConflict: false, path: "a.yml", type: "remove" },
+				{ content: "local b\n", hasConflict: false, path: "b.yml", type: "keep" },
+			]);
+		});
+
+		test("should keep the previous file with local edits when the renamed one exists", async () => {
+			const changes = await getChanges({
+				base: { "old.yml": "a\nb\nc\n" },
+				next: { "new.yml": "a\nb\nc\n" },
+				project: { "new.yml": "a\nb\nc\n", "old.yml": "local\nb\nc\n" },
+			});
+
+			expect(changes).toStrictEqual([
+				{ content: "local\nb\nc\n", hasConflict: false, path: "old.yml", type: "keep" },
+			]);
+		});
+
+		test("should rename files moved by the template without local edits", async () => {
+			const changes = await getChanges({
+				base: { ".github/workflows/conventional_commit.yml": "a\nb\nc\n" },
+				next: { ".github/workflows/conventional-commit.yml": "a\nb\nd\n" },
+				project: { ".github/workflows/conventional_commit.yml": "a\nb\nc\n" },
+			});
+
+			expect(changes).toStrictEqual([
+				{
+					content: "a\nb\nd\n",
+					hasConflict: false,
+					path: ".github/workflows/conventional-commit.yml",
+					previousPath: ".github/workflows/conventional_commit.yml",
+					type: "rename",
+				},
+			]);
+		});
+
+		test("should keep local edits while renaming files moved by the template", async () => {
+			const changes = await getChanges({
+				base: { "old.yml": "a\n\nb\n\nc\n" },
+				next: { "new.yml": "a\n\nb\n\nnew c\n" },
+				project: { "old.yml": "local a\n\nb\n\nc\n" },
+			});
+
+			expect(changes).toStrictEqual([
+				{
+					content: "local a\n\nb\n\nnew c\n",
+					hasConflict: false,
+					path: "new.yml",
+					previousPath: "old.yml",
+					type: "rename",
+				},
+			]);
+		});
+
+		test("should not restore renamed files removed locally", async () => {
+			const changes = await getChanges({
+				base: { "old.yml": "a\n" },
+				next: { "new.yml": "a\n" },
+				project: {},
+			});
+
+			expect(changes).toStrictEqual([]);
+		});
+
+		test("should not pair unrelated dropped and added files as a rename", async () => {
+			const changes = await getChanges({
+				base: { "old.yml": "a\n" },
+				next: { "new.yml": "c\n" },
+				project: { "old.yml": "a\n" },
+			});
+
+			expect(changes).toStrictEqual([
+				{ content: "c\n", hasConflict: false, path: "new.yml", type: "add" },
+				{ content: undefined, hasConflict: false, path: "old.yml", type: "remove" },
+			]);
+		});
+
+		test("should carry template executable bits over", async () => {
+			await writeFiles(await createDirectory("next"), {
+				"bin/new.sh": "new\n",
+				"bin/run.sh": "run\n",
+			});
+
+			await chmod(join(directory, "next", "bin", "new.sh"), 0o755);
+			await chmod(join(directory, "next", "bin", "run.sh"), 0o755);
+
+			const changes = await getChanges({
+				base: { "bin/run.sh": "run\n" },
+				next: {},
+				project: { "bin/run.sh": "run\n" },
+			});
+
+			expect(changes).toStrictEqual([
+				{
+					content: "new\n",
+					hasConflict: false,
+					isExecutable: true,
+					path: "bin/new.sh",
+					type: "add",
+				},
+				{
+					content: "run\n",
+					hasConflict: false,
+					isExecutable: true,
+					path: "bin/run.sh",
+					type: "update",
+				},
+			]);
+		});
+
+		test("should keep executable bits changed locally", async () => {
+			await writeFiles(await createDirectory("next"), { "run.sh": "run\n" });
+			await chmod(join(directory, "next", "run.sh"), 0o755);
+			await writeFiles(process.cwd(), { "run.sh": "run\n" });
+			await chmod("run.sh", 0o700);
+
+			const changes = await getChanges({
+				base: { "run.sh": "run\n" },
+				next: {},
+				project: {},
+			});
+
+			expect(changes).toStrictEqual([]);
+		});
+
+		test.each([
+			{
+				description: "move a file without local edits",
+				expected: [
+					{
+						content: "a\nb\nd\n",
+						hasConflict: false,
+						path: ".github/workflows/conventional-commit.yml",
+						previousPath: ".github/workflows/conventional_commit.yml",
+						type: "rename",
+					},
+				],
+				files: {
+					base: { ".github/workflows/conventional_commit.yml": "a\nb\nc\n" },
+					next: { ".github/workflows/conventional-commit.yml": "a\nb\nd\n" },
+					project: { ".github/workflows/conventional_commit.yml": "a\nb\nc\n" },
+				},
+			},
+			{
+				description: "merge local edits into the moved file",
+				expected: [
+					{
+						content: "local a\n\nb\n\nnew c\n",
+						hasConflict: false,
+						path: "new.yml",
+						previousPath: "old.yml",
+						type: "rename",
+					},
+				],
+				files: {
+					base: { "old.yml": "a\n\nb\n\nc\n" },
+					next: { "new.yml": "a\n\nb\n\nnew c\n" },
+					project: { "old.yml": "local a\n\nb\n\nc\n" },
+				},
+			},
+			{
+				description: "not restore a file removed locally",
+				expected: [],
+				files: { base: { "old.yml": "a\n" }, next: { "new.yml": "a\n" }, project: {} },
+			},
+			{
+				description: "keep the previous file with local edits when the next one exists",
+				expected: [
+					{ content: "local\nb\nc\n", hasConflict: false, path: "old.yml", type: "keep" },
+				],
+				files: {
+					base: { "old.yml": "a\nb\nc\n" },
+					next: { "new.yml": "a\nb\nc\n" },
+					project: { "new.yml": "a\nb\nc\n", "old.yml": "local\nb\nc\n" },
+				},
+			},
+			{
+				description: "not pair unrelated files",
+				expected: [
+					{ content: "c\n", hasConflict: false, path: "new.yml", type: "add" },
+					{ content: undefined, hasConflict: false, path: "old.yml", type: "remove" },
+				],
+				files: {
+					base: { "old.yml": "a\n" },
+					next: { "new.yml": "c\n" },
+					project: { "old.yml": "a\n" },
+				},
+			},
+		])("should handle template renames: $description", async ({ expected, files }) => {
+			await expect(getChanges(files)).resolves.toStrictEqual(expected);
+		});
+
+		test("should carry template executable bits over unless changed locally", async () => {
+			const changes = await getChanges(
+				{
+					base: { "local.sh": "local\n", "run.sh": "run\n" },
+					next: { "local.sh": "local\n", "new.sh": "new\n", "run.sh": "run\n" },
+					project: { "local.sh": "local\n", "run.sh": "run\n" },
+				},
+				{ next: ["local.sh", "new.sh", "run.sh"], project: ["local.sh"] },
+			);
+
+			expect(changes).toStrictEqual([
+				{
+					content: "new\n",
+					hasConflict: false,
+					isExecutable: true,
+					path: "new.sh",
+					type: "add",
+				},
+				{
+					content: "run\n",
+					hasConflict: false,
+					isExecutable: true,
+					path: "run.sh",
+					type: "update",
+				},
 			]);
 		});
 
@@ -269,6 +487,70 @@ describe("template", () => {
 			expect(changes[1]?.content).not.toMatch(/\{\{\w+\}\}/u);
 		});
 
+		test("should remove the folders left empty by removed files", async () => {
+			await writeProject({ "tools/old/README.md": "old\n" });
+			mockTemplateSources({ "tools/old/README.md": "old\n" });
+
+			const changes = await migrateTemplate({ fromVersion: "0.0.1", isDryRun: false });
+
+			expect(changes).toContainEqual({
+				content: undefined,
+				hasConflict: false,
+				path: "tools/old/README.md",
+				type: "remove",
+			});
+
+			expect(existsSync("tools")).toBe(false);
+		});
+
+		test("should apply template executable bits", async () => {
+			await writeProject({ "AGENTS.md": "agents\n" });
+			await chmod("AGENTS.md", 0o755);
+			mockTemplateSources({ "AGENTS.md": "agents\n" }, "single-project", ["AGENTS.md"]);
+
+			const changes = await migrateTemplate({ fromVersion: "0.0.1", isDryRun: false });
+
+			expect(changes).toContainEqual(
+				expect.objectContaining({ isExecutable: false, path: "AGENTS.md", type: "update" }),
+			);
+
+			const { mode } = await stat("AGENTS.md");
+
+			expect(mode & 0o111).toBe(0);
+		});
+
+		test("should apply changes, removing emptied folders and updating executable bits", async () => {
+			await writeProject({ "AGENTS.md": "agents\n", "tools/old/README.md": "old\n" });
+			await chmod("AGENTS.md", 0o755);
+
+			mockTemplateSources(
+				{ "AGENTS.md": "agents\n", "tools/old/README.md": "old\n" },
+				"single-project",
+				["AGENTS.md"],
+			);
+
+			await migrateTemplate({ fromVersion: "0.0.1", isDryRun: false });
+
+			const { mode } = await stat("AGENTS.md");
+
+			expect(existsSync("tools")).toBe(false);
+			expect(mode & 0o111).toBe(0);
+		});
+
+		test("should detect the multi-projects template from a renamed libraries folder", async () => {
+			await writeProject({ "applications/README.md": "old\n" }, "packages/my-lib");
+			mockTemplateSources({ "applications/README.md": "old\n" }, "multi-projects");
+
+			const changes = await migrateTemplate({ fromVersion: "0.0.1", isDryRun: true });
+
+			// Only the multi-projects template ships `applications/`.
+			expect(
+				changes.map(({ path, type }) => {
+					return { path, type };
+				}),
+			).toContainEqual({ path: "applications/README.md", type: "update" });
+		});
+
 		test("should require the root README symlink to locate the project folder", async () => {
 			await writeProjectPackage(VERSION);
 			await writeFile("README.md", "not a symlink");
@@ -308,14 +590,27 @@ describe("template", () => {
 
 type Files = Record<string, string>;
 
-const getChanges = async ({ base, next, project }: Record<"base" | "next" | "project", Files>) => {
-	await writeFiles(process.cwd(), project);
+type Root = "base" | "next" | "project";
 
-	return getTemplateChanges(
-		await writeFiles(await createDirectory("base"), base),
-		await writeFiles(await createDirectory("next"), next),
-		{ projectName: "lib", repoId: "owner/lib" },
-	);
+const getChanges = async (
+	files: Record<Root, Files>,
+	executablePaths: Partial<Record<Root, string[]>> = {},
+) => {
+	const roots: Record<Root, string> = {
+		base: await createDirectory("base"),
+		next: await createDirectory("next"),
+		project: process.cwd(),
+	};
+
+	for (const root of ["base", "next", "project"] as const) {
+		await writeFiles(roots[root], files[root]);
+
+		for (const path of executablePaths[root] ?? []) {
+			await chmod(join(roots[root], path), 0o755);
+		}
+	}
+
+	return getTemplateChanges(roots.base, roots.next, { projectName: "lib", repoId: "owner/lib" });
 };
 
 /**
@@ -323,8 +618,14 @@ const getChanges = async ({ base, next, project }: Record<"base" | "next" | "pro
  * template with the given files overridden, at version `0.0.1` on the default branch.
  *
  * @param baseOverrides - The base template files differing from the shipped template.
+ * @param template - The shipped template the base one derives from.
+ * @param executablePaths - The base template files to make executable.
  */
-const mockTemplateSources = (baseOverrides: Files) => {
+const mockTemplateSources = (
+	baseOverrides: Files,
+	template: Template = "single-project",
+	executablePaths: string[] = [],
+) => {
 	vi.mocked(exec).mockImplementation(async (command, options) => {
 		if (command === "git remote get-url origin") {
 			return "git@github.com:owner/repo.git";
@@ -335,20 +636,24 @@ const mockTemplateSources = (baseOverrides: Files) => {
 		}
 
 		if (command.startsWith("tar ") && options?.cwd) {
-			const basePath = join(options.cwd, "package", "templates", "single-project");
+			const basePath = join(options.cwd, "package", "templates", template);
 
-			await cp(resolveFromPackageDirectory("templates", "single-project"), basePath, {
+			await cp(resolveFromPackageDirectory("templates", template), basePath, {
 				recursive: true,
 			});
 
 			await writeFiles(basePath, baseOverrides);
+
+			for (const path of executablePaths) {
+				await chmod(join(basePath, path), 0o755);
+			}
 		}
 
 		return "";
 	});
 };
 
-const writeProject = async (files: Files) => {
+const writeProject = async (files: Files, projectPath = "my-lib") => {
 	await writeFile(
 		"package.json",
 		JSON.stringify({
@@ -358,11 +663,11 @@ const writeProject = async (files: Files) => {
 	);
 
 	await writeFiles(process.cwd(), {
-		"my-lib/package.json": JSON.stringify({ description: "My lib" }),
+		[`${projectPath}/package.json`]: JSON.stringify({ description: "My lib" }),
 		...files,
 	});
 
-	await symlink(join("my-lib", "README.md"), "README.md");
+	await symlink(join(projectPath, "README.md"), "README.md");
 };
 
 const createDirectory = async (name: string) => {
