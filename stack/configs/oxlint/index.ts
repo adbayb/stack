@@ -58,6 +58,9 @@ const config = defineConfig({
 				"vitest/max-expects": "off",
 				"vitest/no-hooks": "off",
 				"vitest/no-importing-vitest-globals": "off",
+				// Conflict with `@stylistic/padding-line-between-statements` (single-line expressions kept together).
+				"vitest/padding-around-all": "off",
+				"vitest/padding-around-expect-groups": "off",
 				"vitest/prefer-expect-assertions": "off",
 				"vitest/prefer-to-be-falsy": "off",
 				"vitest/prefer-to-be-truthy": "off",
