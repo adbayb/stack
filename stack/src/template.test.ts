@@ -180,13 +180,13 @@ describe("template", () => {
 
 		test("should not pair unrelated dropped and added files as a rename", async () => {
 			const changes = await getChanges({
-				base: { "old.yml": "a\nb\n" },
-				next: { "new.yml": "c\nd\n" },
-				project: { "old.yml": "a\nb\n" },
+				base: { "old.yml": "a\n" },
+				next: { "new.yml": "c\n" },
+				project: { "old.yml": "a\n" },
 			});
 
 			expect(changes).toStrictEqual([
-				{ content: "c\nd\n", hasConflict: false, path: "new.yml", type: "add" },
+				{ content: "c\n", hasConflict: false, path: "new.yml", type: "add" },
 				{ content: undefined, hasConflict: false, path: "old.yml", type: "remove" },
 			]);
 		});

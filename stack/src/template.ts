@@ -426,8 +426,9 @@ const getSimilarity = (contentA: string, contentB: string) => {
 		return 1;
 	}
 
-	const linesA = contentA.split("\n");
-	const linesB = contentB.split("\n");
+	// Ignore blank lines: shared by most files, they would pair unrelated small files.
+	const linesA = toSignificantLines(contentA);
+	const linesB = toSignificantLines(contentB);
 	const counts = new Map<string, number>();
 	let commonCount = 0;
 
@@ -444,7 +445,15 @@ const getSimilarity = (contentA: string, contentB: string) => {
 		}
 	}
 
-	return (2 * commonCount) / (linesA.length + linesB.length);
+	return linesA.length + linesB.length === 0
+		? 0
+		: (2 * commonCount) / (linesA.length + linesB.length);
+};
+
+const toSignificantLines = (content: string) => {
+	return content.split("\n").filter((line) => {
+		return line.trim() !== "";
+	});
 };
 
 const applyTemplateChanges = async (changes: TemplateChange[]) => {
