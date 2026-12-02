@@ -1,6 +1,16 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, readdir, readlink, rm, writeFile } from "node:fs/promises";
+import {
+	chmod,
+	mkdir,
+	mkdtemp,
+	readFile,
+	readdir,
+	readlink,
+	rm,
+	stat,
+	writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import { exec } from "termost";
@@ -24,10 +34,14 @@ export type Template = "multi-projects" | "single-project";
  * merged like any other file), and `keep` for a local file left as is since the template change
  * cannot apply without losing local edits (a dropped or binary file): it holds the current content
  * and needs a manual review.
+ *
+ * `isExecutable`, when set, is the executable bit to apply to the written file (new files and
+ * template mode changes).
  */
 export type TemplateChange = {
 	content: string | undefined;
 	hasConflict: boolean;
+	isExecutable?: boolean;
 	path: string;
 	previousPath?: string;
 	type: "add" | "keep" | "merge" | "remove" | "rename" | "update";
@@ -68,6 +82,7 @@ const RENAME_SIMILARITY_THRESHOLD = 0.5;
 // `git merge-file` exits with the conflict count (capped at 127) and with 255 on error.
 const MERGE_FILE_MAX_CONFLICT_STATUS = 127;
 const BINARY_CONTENT_REGEXP = /\0/u;
+const EXECUTABLE_MODE = 0o111;
 
 /**
  * Replace `{{key}}` template variables with their model value, keeping unknown ones as is.
@@ -249,10 +264,10 @@ export const getTemplateChanges = async (
 	nextPath: string,
 	model: Partial<TemplateModel>,
 ) => {
-	const [baseFiles, nextFiles] = await Promise.all([
-		readTemplate(basePath, model),
-		readTemplate(nextPath, model),
-	]);
+	const [
+		{ executablePaths: baseExecutablePaths, files: baseFiles },
+		{ executablePaths: nextExecutablePaths, files: nextFiles },
+	] = await Promise.all([readTemplate(basePath, model), readTemplate(nextPath, model)]);
 
 	const renames = detectRenames(baseFiles, nextFiles);
 	const renamedPaths = new Set(renames.values());
@@ -326,7 +341,85 @@ export const getTemplateChanges = async (
 		}
 	}
 
-	return changes;
+	return withExecutableModes(changes, {
+		baseExecutablePaths,
+		nextExecutablePaths,
+		nextPaths: [...nextFiles.keys()],
+		renames,
+	});
+};
+
+/**
+ * Carry the template executable bits over: set on written new files (added or renamed), and on
+ * existing files whose bit the template changed, unless the project changed it too.
+ *
+ * @param changes - The content changes.
+ * @param templates - The template executable paths and renames.
+ * @param templates.baseExecutablePaths - The executable files of the base template.
+ * @param templates.nextExecutablePaths - The executable files of the next template.
+ * @param templates.nextPaths - The files of the next template.
+ * @param templates.renames - The previous path of each renamed file, keyed by its next path.
+ * @returns The changes with their executable bit.
+ */
+const withExecutableModes = async (
+	changes: TemplateChange[],
+	templates: {
+		baseExecutablePaths: Set<string>;
+		nextExecutablePaths: Set<string>;
+		nextPaths: string[];
+		renames: Map<string, string>;
+	},
+) => {
+	const { baseExecutablePaths, nextExecutablePaths, nextPaths, renames } = templates;
+	const result = [...changes];
+
+	for (const path of nextPaths) {
+		const isExecutable = nextExecutablePaths.has(path);
+		const wasExecutable = baseExecutablePaths.has(renames.get(path) ?? path);
+
+		const index = result.findIndex((change) => {
+			return change.path === path;
+		});
+
+		const change = result[index];
+
+		if (change?.type === "add" || change?.type === "rename") {
+			if (isExecutable) {
+				result[index] = { ...change, isExecutable };
+			}
+
+			continue;
+		}
+
+		if (isExecutable === wasExecutable || change?.type === "keep") {
+			continue;
+		}
+
+		const absolutePath = resolveFromWorkingDirectory(path);
+
+		// Follow the template only if the project kept the base bit.
+		if (!existsSync(absolutePath) || (await isExecutableFile(absolutePath)) !== wasExecutable) {
+			continue;
+		}
+
+		if (change === undefined) {
+			const content = await readFile(absolutePath, "utf8");
+
+			result.push({ content, hasConflict: false, isExecutable, path, type: "update" });
+		} else {
+			result[index] = { ...change, isExecutable };
+		}
+	}
+
+	return result.toSorted((changeA, changeB) => {
+		return Number(changeA.path > changeB.path) - Number(changeA.path < changeB.path);
+	});
+};
+
+const isExecutableFile = async (path: string) => {
+	const { mode } = await stat(path);
+
+	return (mode & EXECUTABLE_MODE) !== 0;
 };
 
 /**
@@ -479,7 +572,7 @@ const toSignificantLines = (content: string) => {
 };
 
 const applyTemplateChanges = async (changes: TemplateChange[]) => {
-	for (const { content, path, previousPath, type } of changes) {
+	for (const { content, isExecutable, path, previousPath, type } of changes) {
 		if (type === "keep") {
 			continue;
 		}
@@ -495,6 +588,15 @@ const applyTemplateChanges = async (changes: TemplateChange[]) => {
 		} else {
 			await mkdir(dirname(absolutePath), { recursive: true });
 			await writeFile(absolutePath, content);
+
+			if (isExecutable !== undefined) {
+				const { mode } = await stat(absolutePath);
+
+				await chmod(
+					absolutePath,
+					isExecutable ? mode | EXECUTABLE_MODE : mode & ~EXECUTABLE_MODE,
+				);
+			}
 		}
 	}
 };
@@ -531,6 +633,7 @@ const isBinary = (content: string) => {
 const readTemplate = async (root: string, model: Partial<TemplateModel>) => {
 	const entries = await readdir(root, { recursive: true, withFileTypes: true });
 	const files = new Map<string, string>();
+	const executablePaths = new Set<string>();
 
 	for (const entry of entries) {
 		if (!entry.isFile()) {
@@ -538,12 +641,16 @@ const readTemplate = async (root: string, model: Partial<TemplateModel>) => {
 		}
 
 		const path = join(entry.parentPath, entry.name);
-		const renderedPath = renderTemplate(relative(root, path), model);
+		const projectPath = toProjectPath(renderTemplate(relative(root, path), model));
 
-		files.set(toProjectPath(renderedPath), renderTemplate(await readFile(path, "utf8"), model));
+		files.set(projectPath, renderTemplate(await readFile(path, "utf8"), model));
+
+		if (await isExecutableFile(path)) {
+			executablePaths.add(projectPath);
+		}
 	}
 
-	return files;
+	return { executablePaths, files };
 };
 
 /**

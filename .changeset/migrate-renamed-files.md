@@ -8,3 +8,4 @@ Improve `stack migrate` template merging:
 - Report files the template change cannot apply to without losing local edits (dropped or binary files) as kept, to review manually, instead of skipping them silently or failing.
 - Remove folders left empty by removed or renamed files.
 - Detect the multi-projects template from the root `README.md` symlink, so a renamed `libraries` folder is followed.
+- Carry template executable bits over to new files and to files whose bit the template changed, unless changed locally.

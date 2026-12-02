@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, mkdtemp, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { exec } from "termost";
@@ -207,6 +207,54 @@ describe("template", () => {
 			]);
 		});
 
+		test("should carry template executable bits over", async () => {
+			await writeFiles(await createDirectory("next"), {
+				"bin/new.sh": "new\n",
+				"bin/run.sh": "run\n",
+			});
+
+			await chmod(join(directory, "next", "bin", "new.sh"), 0o755);
+			await chmod(join(directory, "next", "bin", "run.sh"), 0o755);
+
+			const changes = await getChanges({
+				base: { "bin/run.sh": "run\n" },
+				next: {},
+				project: { "bin/run.sh": "run\n" },
+			});
+
+			expect(changes).toStrictEqual([
+				{
+					content: "new\n",
+					hasConflict: false,
+					isExecutable: true,
+					path: "bin/new.sh",
+					type: "add",
+				},
+				{
+					content: "run\n",
+					hasConflict: false,
+					isExecutable: true,
+					path: "bin/run.sh",
+					type: "update",
+				},
+			]);
+		});
+
+		test("should keep executable bits changed locally", async () => {
+			await writeFiles(await createDirectory("next"), { "run.sh": "run\n" });
+			await chmod(join(directory, "next", "run.sh"), 0o755);
+			await writeFiles(process.cwd(), { "run.sh": "run\n" });
+			await chmod("run.sh", 0o700);
+
+			const changes = await getChanges({
+				base: { "run.sh": "run\n" },
+				next: {},
+				project: {},
+			});
+
+			expect(changes).toStrictEqual([]);
+		});
+
 		test("should render template variables and published file names", async () => {
 			const changes = await getChanges({
 				base: { ".gitignore.tmpl": "a\n", "{{projectName}}/package.json": "{{repoId}}\n" },
@@ -360,6 +408,22 @@ describe("template", () => {
 			expect(existsSync("tools")).toBe(false);
 		});
 
+		test("should apply template executable bits", async () => {
+			await writeProject({ "AGENTS.md": "agents\n" });
+			await chmod("AGENTS.md", 0o755);
+			mockTemplateSources({ "AGENTS.md": "agents\n" }, "single-project", ["AGENTS.md"]);
+
+			const changes = await migrateTemplate({ fromVersion: "0.0.1", isDryRun: false });
+
+			expect(changes).toContainEqual(
+				expect.objectContaining({ isExecutable: false, path: "AGENTS.md", type: "update" }),
+			);
+
+			const { mode } = await stat("AGENTS.md");
+
+			expect(mode & 0o111).toBe(0);
+		});
+
 		test("should detect the multi-projects template from a renamed libraries folder", async () => {
 			await writeProject({ "applications/README.md": "old\n" }, "packages/my-lib");
 			mockTemplateSources({ "applications/README.md": "old\n" }, "multi-projects");
@@ -429,8 +493,13 @@ const getChanges = async ({ base, next, project }: Record<"base" | "next" | "pro
  *
  * @param baseOverrides - The base template files differing from the shipped template.
  * @param template - The shipped template the base one derives from.
+ * @param executablePaths - The base template files to make executable.
  */
-const mockTemplateSources = (baseOverrides: Files, template: Template = "single-project") => {
+const mockTemplateSources = (
+	baseOverrides: Files,
+	template: Template = "single-project",
+	executablePaths: string[] = [],
+) => {
 	vi.mocked(exec).mockImplementation(async (command, options) => {
 		if (command === "git remote get-url origin") {
 			return "git@github.com:owner/repo.git";
@@ -448,6 +517,10 @@ const mockTemplateSources = (baseOverrides: Files, template: Template = "single-
 			});
 
 			await writeFiles(basePath, baseOverrides);
+
+			for (const path of executablePaths) {
+				await chmod(join(basePath, path), 0o755);
+			}
 		}
 
 		return "";
