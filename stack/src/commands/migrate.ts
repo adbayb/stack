@@ -103,8 +103,16 @@ const label = (message: string) => {
 
 const formatChanges = (changes: TemplateChange[], style: (line: string) => string) => {
 	return changes
-		.map(({ content, path }) => {
-			return style(`   • ${path}${content === undefined ? " (removed)" : ""}`);
+		.map(({ content, path, previousPath }) => {
+			return style(`   • ${path}${formatSuffix(content, previousPath)}`);
 		})
 		.join("\n");
+};
+
+const formatSuffix = (content: string | undefined, previousPath: string | undefined) => {
+	if (content === undefined) {
+		return " (removed)";
+	}
+
+	return previousPath === undefined ? "" : ` (renamed from ${previousPath})`;
 };

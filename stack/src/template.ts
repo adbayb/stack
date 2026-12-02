@@ -20,13 +20,15 @@ export type Template = "multi-projects" | "single-project";
  *
  * `type` tells how the change was computed: `add` for a new template file, `remove` for a file
  * dropped by the template, `update` for a file without local edits, and `merge` for a 3-way merge
- * with local edits.
+ * with local edits, and `rename` for a file the template moved from `previousPath` (its content
+ * updated or merged like any other file).
  */
 export type TemplateChange = {
 	content: string | undefined;
 	hasConflict: boolean;
 	path: string;
-	type: "add" | "merge" | "remove" | "update";
+	previousPath?: string;
+	type: "add" | "merge" | "remove" | "rename" | "update";
 };
 
 /** The variables rendered into `{{key}}` template placeholders (contents and paths). */
@@ -59,6 +61,8 @@ const PUBLISHED_SUFFIX_REGEXP = /\.tmpl$/u;
 const LICENSE_YEAR_REGEXP = /^Copyright \(c\) (?<year>\d{4})/mu;
 // Only match markers written by `mergeFile` to avoid flagging unrelated `>>>>>>>` lines.
 const CONFLICT_MARKER_REGEXP = /^>{7} @adbayb\/stack@\S+ template$/mu;
+// Minimum share of lines a dropped and an added template file must have in common to be a rename (Git's default).
+const RENAME_SIMILARITY_THRESHOLD = 0.5;
 // `git merge-file` exits with the conflict count (capped at 127) and with 255 on error.
 const MERGE_FILE_MAX_CONFLICT_STATUS = 127;
 
@@ -207,7 +211,7 @@ export const migrateTemplate = async (options: {
 /**
  * List the template changes not migrated yet. Changes a migration leaves to the project are not
  * pending: merged files (including declined template hunks), new template files removed locally,
- * and dropped template files kept locally.
+ * and dropped template files kept locally. Renames are pending while the previous file remains.
  *
  * @returns The pending changes: files still holding the base template that the template updates,
  *   and files with unresolved migration conflict markers.
@@ -220,6 +224,7 @@ export const getPendingTemplateChanges = async () => {
 	for (const change of changes) {
 		if (
 			change.type === "update" ||
+			change.type === "rename" ||
 			(change.type === "merge" && (await hasConflictMarkers(change.path)))
 		) {
 			pendingChanges.push(change);
@@ -247,12 +252,31 @@ export const getTemplateChanges = async (
 		readTemplate(nextPath, model),
 	]);
 
+	const renames = detectRenames(baseFiles, nextFiles);
+	const renamedPaths = new Set(renames.values());
 	const changes: TemplateChange[] = [];
 
 	for (const path of [...new Set([...baseFiles.keys(), ...nextFiles.keys()])].toSorted()) {
-		const base = baseFiles.get(path);
+		if (renamedPaths.has(path)) {
+			continue;
+		}
+
+		const previousPath = renames.get(path);
 		const next = nextFiles.get(path);
+		let base = baseFiles.get(path);
 		const current = await readOptionalFile(resolveFromWorkingDirectory(path));
+
+		if (previousPath !== undefined) {
+			base = baseFiles.get(previousPath);
+
+			const rename = await getRenameChanges({ base, current, next, path, previousPath });
+
+			changes.push(...rename.changes);
+
+			if (rename.isSettled) {
+				continue;
+			}
+		}
 
 		if (base === next || current === next) {
 			continue;
@@ -294,8 +318,141 @@ export const getTemplateChanges = async (
 	return changes;
 };
 
+/**
+ * Compute the changes of a file renamed by the template.
+ *
+ * @param file - The renamed file.
+ * @param file.base - The base template content (at the previous path).
+ * @param file.current - The project content at the renamed path.
+ * @param file.next - The next template content (at the renamed path).
+ * @param file.path - The renamed path.
+ * @param file.previousPath - The previous path.
+ * @returns The changes, and whether they settle the file (otherwise it is handled as a regular
+ *   one).
+ */
+const getRenameChanges = async (file: {
+	base: string | undefined;
+	current: string | undefined;
+	next: string | undefined;
+	path: string;
+	previousPath: string;
+}): Promise<{ changes: TemplateChange[]; isSettled: boolean }> => {
+	const { base, current, next, path, previousPath } = file;
+	const previous = await readOptionalFile(resolveFromWorkingDirectory(previousPath));
+
+	// A previous file removed locally means the renamed one is unwanted too.
+	if (previous === undefined) {
+		return { changes: [], isSettled: current === undefined };
+	}
+
+	// Move the previous file only if the project has not created the renamed one yet.
+	if (current === undefined) {
+		const merge =
+			previous === base || previous === next
+				? { content: next, hasConflict: false }
+				: await mergeFile(path, base ?? "", next ?? "", previousPath);
+
+		return { changes: [{ ...merge, path, previousPath, type: "rename" }], isSettled: true };
+	}
+
+	// Otherwise, the previous file is handled like a dropped one.
+	return {
+		changes:
+			previous === base
+				? [{ content: undefined, hasConflict: false, path: previousPath, type: "remove" }]
+				: [],
+		isSettled: false,
+	};
+};
+
+/**
+ * Pair files dropped by the template with the added files that hold most of their content.
+ *
+ * @param baseFiles - The base template files.
+ * @param nextFiles - The next template files.
+ * @returns The previous path of each renamed file, keyed by its next path.
+ */
+const detectRenames = (baseFiles: Map<string, string>, nextFiles: Map<string, string>) => {
+	const removedPaths = [...baseFiles.keys()].filter((path) => {
+		return !nextFiles.has(path);
+	});
+
+	const addedPaths = [...nextFiles.keys()].filter((path) => {
+		return !baseFiles.has(path);
+	});
+
+	const candidates = removedPaths
+		.flatMap((previousPath) => {
+			return addedPaths.map((path) => {
+				return {
+					path,
+					previousPath,
+					similarity: getSimilarity(
+						baseFiles.get(previousPath) ?? "",
+						nextFiles.get(path) ?? "",
+					),
+				};
+			});
+		})
+		.filter(({ similarity }) => {
+			return similarity >= RENAME_SIMILARITY_THRESHOLD;
+		})
+		.toSorted((candidateA, candidateB) => {
+			return candidateB.similarity - candidateA.similarity;
+		});
+
+	const renames = new Map<string, string>();
+	const pairedPreviousPaths = new Set<string>();
+
+	for (const { path, previousPath } of candidates) {
+		if (!renames.has(path) && !pairedPreviousPaths.has(previousPath)) {
+			renames.set(path, previousPath);
+			pairedPreviousPaths.add(previousPath);
+		}
+	}
+
+	return renames;
+};
+
+/**
+ * Measure the share of lines two contents have in common.
+ *
+ * @param contentA - The first content.
+ * @param contentB - The second content.
+ * @returns A ratio from `0` (nothing in common) to `1` (same lines).
+ */
+const getSimilarity = (contentA: string, contentB: string) => {
+	if (contentA === contentB) {
+		return 1;
+	}
+
+	const linesA = contentA.split("\n");
+	const linesB = contentB.split("\n");
+	const counts = new Map<string, number>();
+	let commonCount = 0;
+
+	for (const line of linesA) {
+		counts.set(line, (counts.get(line) ?? 0) + 1);
+	}
+
+	for (const line of linesB) {
+		const count = counts.get(line) ?? 0;
+
+		if (count > 0) {
+			counts.set(line, count - 1);
+			commonCount += 1;
+		}
+	}
+
+	return (2 * commonCount) / (linesA.length + linesB.length);
+};
+
 const applyTemplateChanges = async (changes: TemplateChange[]) => {
-	for (const { content, path } of changes) {
+	for (const { content, path, previousPath } of changes) {
+		if (previousPath !== undefined) {
+			await rm(resolveFromWorkingDirectory(previousPath), { force: true });
+		}
+
 		const absolutePath = resolveFromWorkingDirectory(path);
 
 		if (content === undefined) {
@@ -325,7 +482,16 @@ const readTemplate = async (root: string, model: Partial<TemplateModel>) => {
 	return files;
 };
 
-const mergeFile = async (path: string, base: string, next: string) => {
+/**
+ * Merge template changes into a project file with `git merge-file`.
+ *
+ * @param path - The project path the merge result is written to (used in conflict markers).
+ * @param base - The base template content.
+ * @param next - The next template content.
+ * @param currentPath - The project file holding local edits, when it differs from `path` (renames).
+ * @returns The merged content and whether it holds conflicts.
+ */
+const mergeFile = async (path: string, base: string, next: string, currentPath = path) => {
 	const directory = await mkdtemp(join(tmpdir(), "stack-merge-"));
 
 	try {
@@ -345,7 +511,7 @@ const mergeFile = async (path: string, base: string, next: string) => {
 				"base template",
 				"-L",
 				`@adbayb/stack@${VERSION} template`,
-				resolveFromWorkingDirectory(path),
+				resolveFromWorkingDirectory(currentPath),
 				basePath,
 				nextPath,
 			],

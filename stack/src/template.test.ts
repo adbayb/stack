@@ -132,6 +132,65 @@ describe("template", () => {
 			]);
 		});
 
+		test("should rename files moved by the template without local edits", async () => {
+			const changes = await getChanges({
+				base: { ".github/workflows/conventional_commit.yml": "a\nb\nc\n" },
+				next: { ".github/workflows/conventional-commit.yml": "a\nb\nd\n" },
+				project: { ".github/workflows/conventional_commit.yml": "a\nb\nc\n" },
+			});
+
+			expect(changes).toStrictEqual([
+				{
+					content: "a\nb\nd\n",
+					hasConflict: false,
+					path: ".github/workflows/conventional-commit.yml",
+					previousPath: ".github/workflows/conventional_commit.yml",
+					type: "rename",
+				},
+			]);
+		});
+
+		test("should keep local edits while renaming files moved by the template", async () => {
+			const changes = await getChanges({
+				base: { "old.yml": "a\n\nb\n\nc\n" },
+				next: { "new.yml": "a\n\nb\n\nnew c\n" },
+				project: { "old.yml": "local a\n\nb\n\nc\n" },
+			});
+
+			expect(changes).toStrictEqual([
+				{
+					content: "local a\n\nb\n\nnew c\n",
+					hasConflict: false,
+					path: "new.yml",
+					previousPath: "old.yml",
+					type: "rename",
+				},
+			]);
+		});
+
+		test("should not restore renamed files removed locally", async () => {
+			const changes = await getChanges({
+				base: { "old.yml": "a\n" },
+				next: { "new.yml": "a\n" },
+				project: {},
+			});
+
+			expect(changes).toStrictEqual([]);
+		});
+
+		test("should not pair unrelated dropped and added files as a rename", async () => {
+			const changes = await getChanges({
+				base: { "old.yml": "a\nb\n" },
+				next: { "new.yml": "c\nd\n" },
+				project: { "old.yml": "a\nb\n" },
+			});
+
+			expect(changes).toStrictEqual([
+				{ content: "c\nd\n", hasConflict: false, path: "new.yml", type: "add" },
+				{ content: undefined, hasConflict: false, path: "old.yml", type: "remove" },
+			]);
+		});
+
 		test("should render template variables and published file names", async () => {
 			const changes = await getChanges({
 				base: { ".gitignore.tmpl": "a\n", "{{projectName}}/package.json": "{{repoId}}\n" },
