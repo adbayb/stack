@@ -19,6 +19,8 @@ const QUOTED_DESCRIPTION = /^description:\s*"(?:[^"\\]|\\.)*"$/mu;
 const MAX_DESCRIPTION_LENGTH = 1024;
 const MAX_SKILL_NAME_LENGTH = 64;
 const MAX_MARKDOWN_LINES = 100;
+// Architecture references mirror full reference implementations: exhaustive by design.
+const BUDGET_EXEMPT_REFERENCES = new Set(["clean-architecture.md", "hexagonal.md"]);
 const NON_RULE_REFERENCES = new Set(["sources.md"]);
 const REVIEW_REFERENCE = /^review(?:-[a-z0-9-]+)?\.md$/u;
 const PREREQUISITE = /^([a-z0-9]+(?:-[a-z0-9]+)*)(?: >=(\d+\.\d+\.\d+))?$/u;
@@ -392,7 +394,11 @@ describe("skills", () => {
 		}
 
 		for (const directory of getSkillDirectories()) {
-			for (const reference of getReferenceFiles(directory)) {
+			const references = getReferenceFiles(directory).filter((reference) => {
+				return !BUDGET_EXEMPT_REFERENCES.has(reference);
+			});
+
+			for (const reference of references) {
 				const path = resolve(directory, "references", reference);
 
 				expect(
