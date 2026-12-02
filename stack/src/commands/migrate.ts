@@ -67,12 +67,16 @@ export const createMigrateCommand: CommandFactory = (program) => {
 					return;
 				}
 
+				const kept = changes.filter(({ type }) => {
+					return type === "keep";
+				});
+
 				const conflicts = changes.filter(({ hasConflict }) => {
 					return hasConflict;
 				});
 
-				const merged = changes.filter(({ hasConflict }) => {
-					return !hasConflict;
+				const merged = changes.filter(({ hasConflict, type }) => {
+					return !hasConflict && type !== "keep";
 				});
 
 				if (merged.length > 0) {
@@ -88,6 +92,17 @@ export const createMigrateCommand: CommandFactory = (program) => {
 						`Merged with conflicts to resolve:\n${formatChanges(conflicts, (line) => {
 							return styleText(["bold", "red"], line);
 						})}`,
+					);
+				}
+
+				if (kept.length > 0) {
+					logger.warn(
+						`Kept with local edits since the template change cannot apply (dropped or binary file), to review manually:\n${formatChanges(
+							kept,
+							(line) => {
+								return styleText("yellow", line);
+							},
+						)}`,
 					);
 				}
 			},

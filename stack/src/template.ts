@@ -19,16 +19,18 @@ export type Template = "multi-projects" | "single-project";
  * A pending template change: the merged content to write, or `undefined` to remove the file.
  *
  * `type` tells how the change was computed: `add` for a new template file, `remove` for a file
- * dropped by the template, `update` for a file without local edits, and `merge` for a 3-way merge
- * with local edits, and `rename` for a file the template moved from `previousPath` (its content
- * updated or merged like any other file).
+ * dropped by the template, `update` for a file without local edits, `merge` for a 3-way merge with
+ * local edits, `rename` for a file the template moved from `previousPath` (its content updated or
+ * merged like any other file), and `keep` for a local file left as is since the template change
+ * cannot apply without losing local edits (a dropped or binary file): it holds the current content
+ * and needs a manual review.
  */
 export type TemplateChange = {
 	content: string | undefined;
 	hasConflict: boolean;
 	path: string;
 	previousPath?: string;
-	type: "add" | "merge" | "remove" | "rename" | "update";
+	type: "add" | "keep" | "merge" | "remove" | "rename" | "update";
 };
 
 /** The variables rendered into `{{key}}` template placeholders (contents and paths). */
@@ -65,6 +67,7 @@ const CONFLICT_MARKER_REGEXP = /^>{7} @adbayb\/stack@\S+ template$/mu;
 const RENAME_SIMILARITY_THRESHOLD = 0.5;
 // `git merge-file` exits with the conflict count (capped at 127) and with 255 on error.
 const MERGE_FILE_MAX_CONFLICT_STATUS = 127;
+const BINARY_CONTENT_REGEXP = /\0/u;
 
 /**
  * Replace `{{key}}` template variables with their model value, keeping unknown ones as is.
@@ -184,11 +187,10 @@ export const migrateTemplate = async (options: {
 		return [];
 	}
 
-	const template: Template = existsSync(resolveFromWorkingDirectory("libraries"))
-		? "multi-projects"
-		: "single-project";
-
-	const model = await getTemplateModel(packageJson);
+	const projectPath = await getProjectPath();
+	// The multi-projects template nests the library in a folder (`libraries/`, even renamed).
+	const template: Template = dirname(projectPath) === "." ? "single-project" : "multi-projects";
+	const model = await getTemplateModel(packageJson, projectPath);
 	const temporaryDirectory = await mkdtemp(join(tmpdir(), "stack-migrate-"));
 
 	try {
@@ -293,15 +295,24 @@ export const getTemplateChanges = async (
 
 		if (next === undefined) {
 			// Only remove a file dropped by the template if it holds no local edits.
-			if (current === base) {
-				changes.push({ content: undefined, hasConflict: false, path, type: "remove" });
-			}
+			changes.push(
+				current === base
+					? { content: undefined, hasConflict: false, path, type: "remove" }
+					: { content: current, hasConflict: false, path, type: "keep" },
+			);
 
 			continue;
 		}
 
 		if (current === base) {
 			changes.push({ content: next, hasConflict: false, path, type: "update" });
+
+			continue;
+		}
+
+		// Binary files cannot be merged: keep local edits.
+		if (isBinary(current) || isBinary(next)) {
+			changes.push({ content: current, hasConflict: false, path, type: "keep" });
 
 			continue;
 		}
@@ -347,6 +358,16 @@ const getRenameChanges = async (file: {
 
 	// Move the previous file only if the project has not created the renamed one yet.
 	if (current === undefined) {
+		// Binary files cannot be merged: keep local edits at the previous path.
+		if (previous !== base && (isBinary(previous) || isBinary(next ?? ""))) {
+			return {
+				changes: [
+					{ content: previous, hasConflict: false, path: previousPath, type: "keep" },
+				],
+				isSettled: true,
+			};
+		}
+
 		const merge =
 			previous === base || previous === next
 				? { content: next, hasConflict: false }
@@ -357,10 +378,11 @@ const getRenameChanges = async (file: {
 
 	// Otherwise, the previous file is handled like a dropped one.
 	return {
-		changes:
+		changes: [
 			previous === base
-				? [{ content: undefined, hasConflict: false, path: previousPath, type: "remove" }]
-				: [],
+				? { content: undefined, hasConflict: false, path: previousPath, type: "remove" }
+				: { content: previous, hasConflict: false, path: previousPath, type: "keep" },
+		],
 		isSettled: false,
 	};
 };
@@ -457,20 +479,53 @@ const toSignificantLines = (content: string) => {
 };
 
 const applyTemplateChanges = async (changes: TemplateChange[]) => {
-	for (const { content, path, previousPath } of changes) {
+	for (const { content, path, previousPath, type } of changes) {
+		if (type === "keep") {
+			continue;
+		}
+
 		if (previousPath !== undefined) {
-			await rm(resolveFromWorkingDirectory(previousPath), { force: true });
+			await removeFile(previousPath);
 		}
 
 		const absolutePath = resolveFromWorkingDirectory(path);
 
 		if (content === undefined) {
-			await rm(absolutePath, { force: true });
+			await removeFile(path);
 		} else {
 			await mkdir(dirname(absolutePath), { recursive: true });
 			await writeFile(absolutePath, content);
 		}
 	}
+};
+
+/**
+ * Remove a project file and the folders it leaves empty.
+ *
+ * @param path - The project path.
+ */
+const removeFile = async (path: string) => {
+	await rm(resolveFromWorkingDirectory(path), { force: true });
+
+	for (let folder = dirname(path); folder !== "."; folder = dirname(folder)) {
+		const absoluteFolder = resolveFromWorkingDirectory(folder);
+
+		if (!existsSync(absoluteFolder)) {
+			return;
+		}
+
+		const entries = await readdir(absoluteFolder);
+
+		if (entries.length > 0) {
+			return;
+		}
+
+		await rm(absoluteFolder, { recursive: true });
+	}
+};
+
+const isBinary = (content: string) => {
+	return BINARY_CONTENT_REGEXP.test(content);
 };
 
 const readTemplate = async (root: string, model: Partial<TemplateModel>) => {
@@ -571,9 +626,13 @@ const downloadTemplate = async (version: string, template: Template, directory: 
  * later local edits (such as a renamed library folder) are followed.
  *
  * @param packageJson - The root `package.json` content.
+ * @param projectPath - The library folder path.
  * @returns The template model.
  */
-const getTemplateModel = async (packageJson: string): Promise<TemplateModel> => {
+const getTemplateModel = async (
+	packageJson: string,
+	projectPath: string,
+): Promise<TemplateModel> => {
 	let projectUrl: string;
 
 	try {
@@ -582,7 +641,6 @@ const getTemplateModel = async (packageJson: string): Promise<TemplateModel> => 
 		throw toTemplateSourceError("git", error);
 	}
 
-	const projectPath = await getProjectPath();
 	const { devEngines } = JSON.parse(packageJson) as RootPackageJson;
 
 	const { description } = JSON.parse(

@@ -14,6 +14,7 @@ import {
 	getTemplateChanges,
 	migrateTemplate,
 } from "./template";
+import type { Template } from "./template";
 
 vi.mock(import("termost"), async (importOriginal) => {
 	const original = await importOriginal();
@@ -98,14 +99,16 @@ describe("template", () => {
 			expect(change?.content).toMatch(/^\{\n\ta,\n<{7} settings\.json\n\tlocal,\n={7}\n/u);
 		});
 
-		test("should fail instead of overwriting a file that cannot be merged", async () => {
-			await expect(
-				getChanges({
-					base: { "image.bin": "a\n" },
-					next: { "image.bin": "b\n" },
-					project: { "image.bin": "\0binary" },
-				}),
-			).rejects.toThrow("Cannot merge binary files");
+		test("should keep binary files with local edits instead of merging them", async () => {
+			const changes = await getChanges({
+				base: { "image.bin": "a\n" },
+				next: { "image.bin": "b\n" },
+				project: { "image.bin": "\0binary" },
+			});
+
+			expect(changes).toStrictEqual([
+				{ content: "\0binary", hasConflict: false, path: "image.bin", type: "keep" },
+			]);
 		});
 
 		test("should add new template files but not restore locally removed ones", async () => {
@@ -129,6 +132,19 @@ describe("template", () => {
 
 			expect(changes).toStrictEqual([
 				{ content: undefined, hasConflict: false, path: "a.yml", type: "remove" },
+				{ content: "local b\n", hasConflict: false, path: "b.yml", type: "keep" },
+			]);
+		});
+
+		test("should keep the previous file with local edits when the renamed one exists", async () => {
+			const changes = await getChanges({
+				base: { "old.yml": "a\nb\nc\n" },
+				next: { "new.yml": "a\nb\nc\n" },
+				project: { "new.yml": "a\nb\nc\n", "old.yml": "local\nb\nc\n" },
+			});
+
+			expect(changes).toStrictEqual([
+				{ content: "local\nb\nc\n", hasConflict: false, path: "old.yml", type: "keep" },
 			]);
 		});
 
@@ -328,6 +344,36 @@ describe("template", () => {
 			expect(changes[1]?.content).not.toMatch(/\{\{\w+\}\}/u);
 		});
 
+		test("should remove the folders left empty by removed files", async () => {
+			await writeProject({ "tools/old/README.md": "old\n" });
+			mockTemplateSources({ "tools/old/README.md": "old\n" });
+
+			const changes = await migrateTemplate({ fromVersion: "0.0.1", isDryRun: false });
+
+			expect(changes).toContainEqual({
+				content: undefined,
+				hasConflict: false,
+				path: "tools/old/README.md",
+				type: "remove",
+			});
+
+			expect(existsSync("tools")).toBe(false);
+		});
+
+		test("should detect the multi-projects template from a renamed libraries folder", async () => {
+			await writeProject({ "applications/README.md": "old\n" }, "packages/my-lib");
+			mockTemplateSources({ "applications/README.md": "old\n" }, "multi-projects");
+
+			const changes = await migrateTemplate({ fromVersion: "0.0.1", isDryRun: true });
+
+			// Only the multi-projects template ships `applications/`.
+			expect(
+				changes.map(({ path, type }) => {
+					return { path, type };
+				}),
+			).toContainEqual({ path: "applications/README.md", type: "update" });
+		});
+
 		test("should require the root README symlink to locate the project folder", async () => {
 			await writeProjectPackage(VERSION);
 			await writeFile("README.md", "not a symlink");
@@ -382,8 +428,9 @@ const getChanges = async ({ base, next, project }: Record<"base" | "next" | "pro
  * template with the given files overridden, at version `0.0.1` on the default branch.
  *
  * @param baseOverrides - The base template files differing from the shipped template.
+ * @param template - The shipped template the base one derives from.
  */
-const mockTemplateSources = (baseOverrides: Files) => {
+const mockTemplateSources = (baseOverrides: Files, template: Template = "single-project") => {
 	vi.mocked(exec).mockImplementation(async (command, options) => {
 		if (command === "git remote get-url origin") {
 			return "git@github.com:owner/repo.git";
@@ -394,9 +441,9 @@ const mockTemplateSources = (baseOverrides: Files) => {
 		}
 
 		if (command.startsWith("tar ") && options?.cwd) {
-			const basePath = join(options.cwd, "package", "templates", "single-project");
+			const basePath = join(options.cwd, "package", "templates", template);
 
-			await cp(resolveFromPackageDirectory("templates", "single-project"), basePath, {
+			await cp(resolveFromPackageDirectory("templates", template), basePath, {
 				recursive: true,
 			});
 
@@ -407,7 +454,7 @@ const mockTemplateSources = (baseOverrides: Files) => {
 	});
 };
 
-const writeProject = async (files: Files) => {
+const writeProject = async (files: Files, projectPath = "my-lib") => {
 	await writeFile(
 		"package.json",
 		JSON.stringify({
@@ -417,11 +464,11 @@ const writeProject = async (files: Files) => {
 	);
 
 	await writeFiles(process.cwd(), {
-		"my-lib/package.json": JSON.stringify({ description: "My lib" }),
+		[`${projectPath}/package.json`]: JSON.stringify({ description: "My lib" }),
 		...files,
 	});
 
-	await symlink(join("my-lib", "README.md"), "README.md");
+	await symlink(join(projectPath, "README.md"), "README.md");
 };
 
 const createDirectory = async (name: string) => {
