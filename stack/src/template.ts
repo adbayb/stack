@@ -81,7 +81,6 @@ const CONFLICT_MARKER_REGEXP = /^>{7} @adbayb\/stack@\S+ template$/mu;
 const RENAME_SIMILARITY_THRESHOLD = 0.5;
 // `git merge-file` exits with the conflict count (capped at 127) and with 255 on error.
 const MERGE_FILE_MAX_CONFLICT_STATUS = 127;
-const BINARY_CONTENT_REGEXP = /\0/u;
 const EXECUTABLE_MODE = 0o111;
 
 /**
@@ -270,214 +269,172 @@ export const getTemplateChanges = async (
 	] = await Promise.all([readTemplate(basePath, model), readTemplate(nextPath, model)]);
 
 	const renames = detectRenames(baseFiles, nextFiles);
-	const renamedPaths = new Set(renames.values());
+
+	// Move a renamed file only if the project still holds the previous one and has not created the next one.
+	const movedPaths = new Set(
+		[...renames].flatMap(([path, previousPath]) => {
+			return !existsSync(resolveFromWorkingDirectory(path)) &&
+				existsSync(resolveFromWorkingDirectory(previousPath))
+				? [previousPath]
+				: [];
+		}),
+	);
+
 	const changes: TemplateChange[] = [];
 
 	for (const path of [...new Set([...baseFiles.keys(), ...nextFiles.keys()])].toSorted()) {
-		if (renamedPaths.has(path)) {
+		// A moved file is handled at its next path.
+		if (movedPaths.has(path)) {
 			continue;
 		}
 
 		const previousPath = renames.get(path);
+
+		const currentPath =
+			previousPath !== undefined && movedPaths.has(previousPath) ? previousPath : path;
+
 		const next = nextFiles.get(path);
-		let base = baseFiles.get(path);
-		const current = await readOptionalFile(resolveFromWorkingDirectory(path));
 
-		if (previousPath !== undefined) {
-			base = baseFiles.get(previousPath);
+		const change = await getContentChange({
+			base: baseFiles.get(previousPath ?? path),
+			current: await readOptionalFile(resolveFromWorkingDirectory(currentPath)),
+			currentPath,
+			next,
+			path,
+		});
 
-			const rename = await getRenameChanges({ base, current, next, path, previousPath });
+		const executableChange =
+			next === undefined
+				? change
+				: await withExecutableBit(change, {
+						isExecutable: nextExecutablePaths.has(path),
+						path,
+						wasExecutable: baseExecutablePaths.has(previousPath ?? path),
+					});
 
-			changes.push(...rename.changes);
-
-			if (rename.isSettled) {
-				continue;
-			}
-		}
-
-		if (base === next || current === next) {
-			continue;
-		}
-
-		if (current === undefined) {
-			// A file present in the base template but missing locally was removed on purpose.
-			if (base === undefined) {
-				changes.push({ content: next, hasConflict: false, path, type: "add" });
-			}
-
-			continue;
-		}
-
-		if (next === undefined) {
-			// Only remove a file dropped by the template if it holds no local edits.
-			changes.push(
-				current === base
-					? { content: undefined, hasConflict: false, path, type: "remove" }
-					: { content: current, hasConflict: false, path, type: "keep" },
-			);
-
-			continue;
-		}
-
-		if (current === base) {
-			changes.push({ content: next, hasConflict: false, path, type: "update" });
-
-			continue;
-		}
-
-		// Binary files cannot be merged: keep local edits.
-		if (isBinary(current) || isBinary(next)) {
-			changes.push({ content: current, hasConflict: false, path, type: "keep" });
-
-			continue;
-		}
-
-		// Merge a new template file colliding with a local one against an empty base: Git narrows the conflict to the differing lines.
-		const merge = await mergeFile(path, base ?? "", next);
-
-		// Skip template changes the project already holds.
-		if (merge.content !== current) {
-			changes.push({ path, ...merge, type: "merge" });
+		if (executableChange !== undefined) {
+			changes.push(executableChange);
 		}
 	}
 
-	return withExecutableModes(changes, {
-		baseExecutablePaths,
-		nextExecutablePaths,
-		nextPaths: [...nextFiles.keys()],
-		renames,
-	});
+	return changes;
 };
 
 /**
- * Carry the template executable bits over: set on written new files (added or renamed), and on
- * existing files whose bit the template changed, unless the project changed it too.
+ * Compute the content change of a project file.
  *
- * @param changes - The content changes.
- * @param templates - The template executable paths and renames.
- * @param templates.baseExecutablePaths - The executable files of the base template.
- * @param templates.nextExecutablePaths - The executable files of the next template.
- * @param templates.nextPaths - The files of the next template.
- * @param templates.renames - The previous path of each renamed file, keyed by its next path.
- * @returns The changes with their executable bit.
+ * @param file - The file.
+ * @param file.base - The base template content.
+ * @param file.current - The project content, read from `currentPath`.
+ * @param file.currentPath - The project path holding the file: the previous path of a moved file.
+ * @param file.next - The next template content.
+ * @param file.path - The project path the next template content belongs to.
+ * @returns The change, or `undefined` if the project already holds the template changes.
  */
-const withExecutableModes = async (
-	changes: TemplateChange[],
-	templates: {
-		baseExecutablePaths: Set<string>;
-		nextExecutablePaths: Set<string>;
-		nextPaths: string[];
-		renames: Map<string, string>;
-	},
-) => {
-	const { baseExecutablePaths, nextExecutablePaths, nextPaths, renames } = templates;
-	const result = [...changes];
+const getContentChange = async (file: {
+	base: string | undefined;
+	current: string | undefined;
+	currentPath: string;
+	next: string | undefined;
+	path: string;
+}): Promise<TemplateChange | undefined> => {
+	const { base, current, currentPath, next, path } = file;
+	const isMoved = currentPath !== path;
 
-	for (const path of nextPaths) {
-		const isExecutable = nextExecutablePaths.has(path);
-		const wasExecutable = baseExecutablePaths.has(renames.get(path) ?? path);
+	const toChange = (change: Pick<TemplateChange, "content" | "hasConflict" | "type">) => {
+		return isMoved
+			? { ...change, path, previousPath: currentPath, type: "rename" as const }
+			: { ...change, path };
+	};
 
-		const index = result.findIndex((change) => {
-			return change.path === path;
-		});
-
-		const change = result[index];
-
-		if (change?.type === "add" || change?.type === "rename") {
-			if (isExecutable) {
-				result[index] = { ...change, isExecutable };
-			}
-
-			continue;
-		}
-
-		if (isExecutable === wasExecutable || change?.type === "keep") {
-			continue;
-		}
-
-		const absolutePath = resolveFromWorkingDirectory(path);
-
-		// Follow the template only if the project kept the base bit.
-		if (!existsSync(absolutePath) || (await isExecutableFile(absolutePath)) !== wasExecutable) {
-			continue;
-		}
-
-		if (change === undefined) {
-			const content = await readFile(absolutePath, "utf8");
-
-			result.push({ content, hasConflict: false, isExecutable, path, type: "update" });
-		} else {
-			result[index] = { ...change, isExecutable };
-		}
+	if (current === undefined) {
+		// A file present in the base template but missing locally was removed on purpose.
+		return base === undefined && next !== undefined
+			? { content: next, hasConflict: false, path, type: "add" }
+			: undefined;
 	}
 
-	return result.toSorted((changeA, changeB) => {
-		return Number(changeA.path > changeB.path) - Number(changeA.path < changeB.path);
-	});
+	if (next === undefined) {
+		// Only remove a file dropped by the template if it holds no local edits.
+		return current === base
+			? { content: undefined, hasConflict: false, path, type: "remove" }
+			: { content: current, hasConflict: false, path, type: "keep" };
+	}
+
+	if (!isMoved && (base === next || current === next)) {
+		return undefined;
+	}
+
+	if (current === base || current === next || base === next) {
+		// A moved file without template changes keeps its local edits.
+		return toChange({
+			content: base === next ? current : next,
+			hasConflict: false,
+			type: "update",
+		});
+	}
+
+	// Binary files cannot be merged: keep local edits.
+	if (isBinary(current) || isBinary(next)) {
+		return { content: current, hasConflict: false, path: currentPath, type: "keep" };
+	}
+
+	// Merge a new template file colliding with a local one against an empty base: Git narrows the conflict to the differing lines.
+	const merge = await mergeFile(path, base ?? "", next, currentPath);
+
+	// Skip template changes the project already holds.
+	return isMoved || merge.content !== current ? toChange({ ...merge, type: "merge" }) : undefined;
+};
+
+/**
+ * Carry the template executable bit over to a file kept by the next template: set on new files, and
+ * on existing files whose bit the template changed, unless the project changed it too.
+ *
+ * @param change - The content change of the file, if any.
+ * @param file - The file.
+ * @param file.isExecutable - Whether the next template file is executable.
+ * @param file.path - The project path.
+ * @param file.wasExecutable - Whether the base template file is executable.
+ * @returns The change with its executable bit, if any.
+ */
+const withExecutableBit = async (
+	change: TemplateChange | undefined,
+	file: { isExecutable: boolean; path: string; wasExecutable: boolean },
+): Promise<TemplateChange | undefined> => {
+	const { isExecutable, path, wasExecutable } = file;
+	const absolutePath = resolveFromWorkingDirectory(path);
+
+	if (change?.type === "keep") {
+		return change;
+	}
+
+	// The file is created (added or renamed).
+	if (!existsSync(absolutePath)) {
+		return change && isExecutable ? { ...change, isExecutable } : change;
+	}
+
+	if (
+		isExecutable === wasExecutable ||
+		(await isExecutableFile(absolutePath)) !== wasExecutable
+	) {
+		return change;
+	}
+
+	return {
+		...(change ?? {
+			content: await readFile(absolutePath, "utf8"),
+			hasConflict: false,
+			path,
+			type: "update",
+		}),
+		isExecutable,
+	};
 };
 
 const isExecutableFile = async (path: string) => {
 	const { mode } = await stat(path);
 
 	return (mode & EXECUTABLE_MODE) !== 0;
-};
-
-/**
- * Compute the changes of a file renamed by the template.
- *
- * @param file - The renamed file.
- * @param file.base - The base template content (at the previous path).
- * @param file.current - The project content at the renamed path.
- * @param file.next - The next template content (at the renamed path).
- * @param file.path - The renamed path.
- * @param file.previousPath - The previous path.
- * @returns The changes, and whether they settle the file (otherwise it is handled as a regular
- *   one).
- */
-const getRenameChanges = async (file: {
-	base: string | undefined;
-	current: string | undefined;
-	next: string | undefined;
-	path: string;
-	previousPath: string;
-}): Promise<{ changes: TemplateChange[]; isSettled: boolean }> => {
-	const { base, current, next, path, previousPath } = file;
-	const previous = await readOptionalFile(resolveFromWorkingDirectory(previousPath));
-
-	// A previous file removed locally means the renamed one is unwanted too.
-	if (previous === undefined) {
-		return { changes: [], isSettled: current === undefined };
-	}
-
-	// Move the previous file only if the project has not created the renamed one yet.
-	if (current === undefined) {
-		// Binary files cannot be merged: keep local edits at the previous path.
-		if (previous !== base && (isBinary(previous) || isBinary(next ?? ""))) {
-			return {
-				changes: [
-					{ content: previous, hasConflict: false, path: previousPath, type: "keep" },
-				],
-				isSettled: true,
-			};
-		}
-
-		const merge =
-			previous === base || previous === next
-				? { content: next, hasConflict: false }
-				: await mergeFile(path, base ?? "", next ?? "", previousPath);
-
-		return { changes: [{ ...merge, path, previousPath, type: "rename" }], isSettled: true };
-	}
-
-	// Otherwise, the previous file is handled like a dropped one.
-	return {
-		changes: [
-			previous === base
-				? { content: undefined, hasConflict: false, path: previousPath, type: "remove" }
-				: { content: previous, hasConflict: false, path: previousPath, type: "keep" },
-		],
-		isSettled: false,
-	};
 };
 
 /**
@@ -627,7 +584,7 @@ const removeFile = async (path: string) => {
 };
 
 const isBinary = (content: string) => {
-	return BINARY_CONTENT_REGEXP.test(content);
+	return content.includes("\0");
 };
 
 const readTemplate = async (root: string, model: Partial<TemplateModel>) => {
