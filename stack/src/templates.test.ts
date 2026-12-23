@@ -105,6 +105,21 @@ describe("templates", () => {
 			}
 		}
 	});
+
+	test("should not configure skill directories in project pnpm workspaces", () => {
+		for (const file of [
+			"pnpm-workspace.yaml",
+			"stack/templates/single-project/pnpm-workspace.yaml",
+			"stack/templates/multi-projects/pnpm-workspace.yaml",
+		]) {
+			const content = readFileSync(resolveFromRepositoryRoot(file), "utf8");
+
+			expect(
+				content,
+				`${file} must leave skill directories to pnpm's global config.`,
+			).not.toMatch(/^skills:\s*\n\s+dirs:/mu);
+		}
+	});
 });
 
 const resolveFromRepositoryRoot = (...path: string[]) => {

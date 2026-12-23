@@ -84,16 +84,9 @@ pnpm add -D @adbayb/stack
 pnpm approve
 ```
 
-If the package is already installed, run `pnpm approve`. Select `@adbayb/stack` to approve all three skills; pnpm records the approval in `pnpm-workspace.yaml`. pnpm links skills into existing agent skill directories by default. To choose directories explicitly, configure:
+If the package is already installed, run `pnpm approve`. Select `@adbayb/stack` to approve all three skills; pnpm records the approval in `pnpm-workspace.yaml`. pnpm links skills into existing agent skill directories by default. To choose directories explicitly, set `skills.dirs` in pnpm's global `config.yaml`; pnpm also offers to save this setting globally the first time you approve a skill. A project must not set non-empty `skills.dirs` in `pnpm-workspace.yaml`.
 
-```yaml
-skills:
-    dirs:
-        - .agents/skills # Codex and other agents following the shared convention
-        - .claude/skills # Claude Code, which only reads this directory
-```
-
-Projects scaffolded with `stack create` ship this configuration.
+Projects scaffolded with `stack create` include `.agents/skills` and `.claude/skills`, which pnpm detects automatically.
 
 Links use names such as `pnpm-@adbayb+stack-software-design`. Global installs and `pnpm dlx` do not link skills.
 

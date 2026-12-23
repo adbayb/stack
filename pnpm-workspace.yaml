@@ -17,10 +17,6 @@ publicHoistPattern:
     - "*turbo*"
     - "*typescript*"
     - "*types*"
-skills:
-    dirs:
-        - .agents/skills
-        - .claude/skills
 permissions:
     "@adbayb/stack":
         skills: true
