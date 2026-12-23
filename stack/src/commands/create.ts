@@ -17,6 +17,8 @@ import { getRepositoryId, hasTemplateVariable, renderTemplate, toProjectPath } f
 import type { Template, TemplateModel } from "../template";
 import type { CommandFactory } from "../types";
 
+const SEMVER_VERSION_REGEXP = /^v?(0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u;
+
 type CommandContext = {
 	canRemoveExistingDirectoryInput: boolean;
 	data: Record<"templatePath" | "workingPath", string> & TemplateModel;
@@ -88,20 +90,20 @@ export const createCreateCommand: CommandFactory = (program) => {
 					);
 				}
 
-				const nodeVersion = await request.get(
-					"https://resolve-node.vercel.app/lts",
-					"text",
+				const nodeVersionRange = toMajorVersionRange(
+					await request.get("https://resolve-node.vercel.app/lts", "text"),
 				);
 
-				const { version: pnpmVersion } = await request.get(
+				const { version: latestPnpmVersion } = await request.get(
 					"https://registry.npmjs.org/pnpm/latest",
 					"json",
 				);
 
-				if (!pnpmVersion) {
+				if (!latestPnpmVersion) {
 					throw createError("fetch", "The pnpm version cannot be resolved remotely.");
 				}
 
+				const pnpmVersionRange = toMajorVersionRange(latestPnpmVersion);
 				const projectName = slugify(inputName);
 
 				assert(projectName, () => {
@@ -113,8 +115,8 @@ export const createCreateCommand: CommandFactory = (program) => {
 
 				return {
 					licenseYear: new Date().getFullYear().toString(),
-					nodeVersion: nodeVersion.replace("v", ""),
-					pnpmVersion,
+					nodeVersion: nodeVersionRange,
+					pnpmVersion: pnpmVersionRange,
 					projectDescription: toCapitalLetter(inputDescription),
 					projectName,
 					projectUrl: inputUrl,
@@ -277,6 +279,16 @@ const slugify = (input: string) => {
 
 const toCapitalLetter = (input: string) => {
 	return input.charAt(0).toUpperCase() + input.slice(1);
+};
+
+const toMajorVersionRange = (version: string) => {
+	const match = SEMVER_VERSION_REGEXP.exec(version.trim());
+
+	if (!match) {
+		throw createError("fetch", `The version "${version}" is not a valid semantic version.`);
+	}
+
+	return `^${match[1]}.0.0`;
 };
 
 type TemplateEngine = {

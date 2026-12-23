@@ -44,6 +44,18 @@ describe(createCreateCommand, () => {
 
 			await expect(readFile("README.md", "utf8")).resolves.toContain("sample-app");
 
+			const { devEngines } = JSON.parse(await readFile("package.json", "utf8")) as {
+				devEngines: {
+					packageManager: { version: string };
+					runtime: { version: string };
+				};
+			};
+
+			expect(devEngines).toMatchObject({
+				packageManager: { version: "^10.0.0" },
+				runtime: { version: "^24.0.0" },
+			});
+
 			expect(
 				vi.mocked(exec).mock.calls.map(([command]) => {
 					return command;
@@ -124,6 +136,33 @@ describe(createCreateCommand, () => {
 		expect(exec).toHaveBeenCalledExactlyOnceWith("pnpm -v");
 	});
 
+	test.each([
+		["node", "not-a-version", "10.5.3"],
+		["pnpm", "v24.1.7", "not-a-version"],
+	])("should reject an invalid %s version", async (_, nodeVersion, pnpmVersion) => {
+		vi.stubGlobal(
+			"fetch",
+			vi
+				.fn()
+				.mockResolvedValueOnce(new Response(nodeVersion))
+				.mockResolvedValueOnce(Response.json({ version: pnpmVersion })),
+		);
+
+		const { tasks } = captureCommand();
+
+		await expect(
+			getHandler(tasks, 1)(
+				{
+					inputDescription: "A project",
+					inputName: "Sample app",
+					inputTemplate: "single-project",
+					inputUrl: "git@github.com:example/project.git",
+				},
+				commandArguments,
+			),
+		).rejects.toThrow("is not a valid semantic version");
+	});
+
 	test("should report a failed version request without starting project setup", async () => {
 		vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 503 })));
 
@@ -180,8 +219,8 @@ describe(createCreateCommand, () => {
 			);
 
 			expect(data).toMatchObject({
-				nodeVersion: "24.1.7",
-				pnpmVersion: "10.5.3",
+				nodeVersion: "^24.0.0",
+				pnpmVersion: "^10.0.0",
 				projectDescription: "A useful tool",
 				projectName: "my-cool-project",
 				projectUrl: inputUrl,
