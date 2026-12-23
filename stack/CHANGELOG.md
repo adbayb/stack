@@ -1,5 +1,15 @@
 # @adbayb/stack
 
+## 3.10.1
+
+### Patch Changes
+
+- [`c00295f`](https://github.com/adbayb/stack/commit/c00295f5a14d70bafde426e83bca4e5a28e7ebdb) Thanks [@adbayb](https://github.com/adbayb)! - Update formatting, linting, TypeScript, and other toolchain dependencies.
+
+- [`ce01d5d`](https://github.com/adbayb/stack/commit/ce01d5d65c82702a690bf7fc2b71346ee839905d) Thanks [@adbayb](https://github.com/adbayb)! - Remove the unsupported project-level `skills.dirs` setting from workspace templates.
+
+- [`9c15803`](https://github.com/adbayb/stack/commit/9c15803a80b753b6b6245491454d0d05565f4c2c) Thanks [@adbayb](https://github.com/adbayb)! - Use major-version semver ranges for Node.js and pnpm in new projects.
+
 ## 3.10.0
 
 ### Minor Changes
