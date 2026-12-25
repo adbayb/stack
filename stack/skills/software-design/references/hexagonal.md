@@ -32,7 +32,7 @@ src/
 │   └── memory/
 │       ├── memory-bookmark-store-adapter.ts
 │       └── memory-bookmark-store-adapter.test.ts
-├── startup/                                          # one composition root per driver
+├── hosts/                                            # one composition root per driver
 │   └── web/
 │       ├── index.tsx                                 # builds adapters and use cases, mounts
 │       ├── index.test.tsx
@@ -45,7 +45,7 @@ src/
 - **Scope:** one hexagon per application or per module (bounded context). Capabilities appear as driver ports and use cases. Do not wrap each small capability in its own hexagon.
 - **Inside versus outside** is the only boundary the pattern defines. The `domain`, `ports`, and `use-cases` split is an internal choice shared with BuckPal and devonfw; keep it, but do not add `application/`, `core/`, or `services/` wrappers.
 - **Driver versus driven** states who starts the conversation, not which side matters more.
-- **Other drivers:** the reference ships a web driver, whose views live in `startup/web/views/`. For HTTP or CLI, put the translation in `adapters/<tech>/` and its composition in `startup/<driver>/`.
+- **Other drivers:** the reference ships a web driver, whose views live in `hosts/web/views/`. For HTTP or CLI, put the translation in `adapters/<tech>/` and its composition in `hosts/<driver>/`.
 
 ## Naming
 
@@ -58,22 +58,22 @@ src/
 | Driven port        | `hexagon/ports/driven/<role>-port.ts`        | `ProductDirectoryPort`, `BookmarkStorePort` |
 | Driven adapter     | `adapters/<tech>/<tech>-<role>-adapter.ts`   | `DummyJsonProductDirectoryAdapter`          |
 | Test double        | in the use-case test                         | `BookmarkStoreDouble`                       |
-| Composition root   | `startup/<driver>/index.ts(x)`               | none                                        |
-| View               | `startup/<driver>/views/<name>-view.tsx`     | `CatalogView`                               |
+| Composition root   | `hosts/<driver>/index.ts(x)`                 | none                                        |
+| View               | `hosts/<driver>/views/<name>-view.tsx`       | `CatalogView`                               |
 
 Ports name a purpose in the application's language, never a technology (`HttpPort`) or a bare entity (`ProductPort`). Do not claim more than the contract gives: `ProductDirectoryPort` is not a general repository. Avoid `Service`, `Manager`, and `Impl`.
 
 ## Dependencies
 
-| Part             | May import                                         | Runtime role                                     |
-| ---------------- | -------------------------------------------------- | ------------------------------------------------ |
-| `domain/`        | Other `domain/` files                              | Hold data and validate invariants                |
-| `ports/driver/`  | Hexagon-owned types; expose no entity              | Declare an operation a driver can call           |
-| `ports/driven/`  | `domain/` types                                    | Declare a capability the application needs       |
-| `use-cases/`     | `domain/`, `ports/`                                | Implement one driver port, call driven ports     |
-| `adapters/`      | `hexagon/index.ts` and their own technology        | Implement a driven port, translate external data |
-| `startup/` views | Driver port types from `hexagon/index.ts`, UI code | Drive the application, format output             |
-| `startup/` entry | `hexagon/index.ts`, adapters, views                | Compose and run                                  |
+| Part            | May import                                         | Runtime role                                     |
+| --------------- | -------------------------------------------------- | ------------------------------------------------ |
+| `domain/`       | Other `domain/` files                              | Hold data and validate invariants                |
+| `ports/driver/` | Hexagon-owned types; expose no entity              | Declare an operation a driver can call           |
+| `ports/driven/` | `domain/` types                                    | Declare a capability the application needs       |
+| `use-cases/`    | `domain/`, `ports/`                                | Implement one driver port, call driven ports     |
+| `adapters/`     | `hexagon/index.ts` and their own technology        | Implement a driven port, translate external data |
+| `hosts/` views  | Driver port types from `hexagon/index.ts`, UI code | Drive the application, format output             |
+| `hosts/` entry  | `hexagon/index.ts`, adapters, views                | Compose and run                                  |
 
 Dependency direction is a source property. At runtime `GetProducts` calls out to an adapter, but it imports only the port.
 
@@ -106,9 +106,9 @@ Dependency direction is a source property. At runtime `GetProducts` calls out to
 - Validate external data at the boundary, then construct entities. Treat responses as `unknown`; HTTP errors, timeouts, and malformed payloads reject instead of passing for an empty result.
 - Bound remote calls with a timeout. Inject the technology client (`fetch`, SQL client) so tests control responses without a network.
 
-### Startup and drivers
+### Hosts and drivers
 
-- Startup is the only code that knows both sides. Per entry: 1. build one driven adapter per driven port, 2. inject them into the use cases, 3. pass the use cases to the driver as driver ports, 4. run.
+- A host (`startup` in Garrido's guide) is the only code that knows both sides. Per host: 1. build one driven adapter per driven port, 2. inject them into the use cases, 3. pass the use cases to the driver as driver ports, 4. run.
 - Use cases that share state must share one adapter instance: two `MemoryBookmarkStoreAdapter` instances would be two bookmark lists.
 - Wire by hand; add no dependency injection container or service locator without a present need.
 - Views receive driver ports as props. They own presentation state (loading, errors, drawer), format values, and ignore stale responses. They never call a driven port or an adapter.
@@ -129,20 +129,20 @@ Failures are thrown errors or rejected promises: entities throw, adapters reject
 
 These are stages, not variants to keep in the repository. S2 scenarios stay as regression tests.
 
-| Test scope                | Drives                            | Verifies                                          |
-| ------------------------- | --------------------------------- | ------------------------------------------------- |
-| `hexagon/use-cases/`      | Real use case, in-memory doubles  | Rules, ordering, empty results, propagated errors |
-| `adapters/`               | Real adapter, controlled response | Mapping, invalid payloads, failures               |
-| `startup/<driver>/views/` | Real view, controlled use cases   | Loading, errors, out-of-order responses           |
-| `startup/<driver>/`       | Real composition, stubbed network | Wiring and shared instances                       |
-| `architecture.test.ts`    | Source imports                    | Dependency rules                                  |
+| Test scope              | Drives                            | Verifies                                          |
+| ----------------------- | --------------------------------- | ------------------------------------------------- |
+| `hexagon/use-cases/`    | Real use case, in-memory doubles  | Rules, ordering, empty results, propagated errors |
+| `adapters/`             | Real adapter, controlled response | Mapping, invalid payloads, failures               |
+| `hosts/<driver>/views/` | Real view, controlled use cases   | Loading, errors, out-of-order responses           |
+| `hosts/<driver>/`       | Real composition, stubbed network | Wiring and shared instances                       |
+| `architecture.test.ts`  | Source imports                    | Dependency rules                                  |
 
 Doubles do not prove that a real adapter honors the port: test each adapter too.
 
 ## Extending
 
-- **New driven technology:** implement the existing port in `adapters/<tech>/`, map at that boundary, test success and failure, wire it in startup. Use-case tests stay unchanged.
-- **New driver:** call the existing driver ports and add a startup entry. Never call a driven port from a driver: that bypasses the use cases.
+- **New driven technology:** implement the existing port in `adapters/<tech>/`, map at that boundary, test success and failure, wire it in the host. Use-case tests stay unchanged.
+- **New driver:** call the existing driver ports and add a host in `hosts/<driver>/`. Never call a driven port from a driver: that bypasses the use cases.
 - **New behavior:** define the driver port, write scenarios with doubles, implement the use case and domain, then connect real adapters.
 
 ## Classes or functions
@@ -178,7 +178,7 @@ Both keep source imports pointing inward, with the inside owning contracts that 
 | Returned plain data, formatted by the view          | Output boundary and presenter producing a view model |
 | Driven port (`ProductDirectoryPort`)                | Gateway boundary (`ProductEntityGatewayBoundary`)    |
 | Driven adapter (`DummyJsonProductDirectoryAdapter`) | Entity gateway plus data source                      |
-| `startup/<driver>`                                  | `hosts/<driver>` plus providers and hooks            |
+| `hosts/<driver>`                                    | `hosts/<driver>` plus providers and hooks            |
 | Thrown errors                                       | `Result` values                                      |
 | Grouped by role around one core                     | Grouped by module, then slice, then layer            |
 
@@ -192,7 +192,7 @@ Encode the dependency table in tooling. The reference uses `architecture.test.ts
 4. Relative imports in `adapters/` resolve exactly to the `hexagon/` entry point, which also rules out adapter-to-adapter imports.
 5. Module specifiers are string literals, so nothing escapes the scan.
 
-Startup is exempt because it composes both sides; test files are excluded. The check covers paths, not behavior. Extend it when the layout changes, for example to stop views from importing adapters.
+Hosts are exempt because they compose both sides; test files are excluded. The check covers paths, not behavior. Extend it when the layout changes, for example to stop views from importing adapters.
 
 ## Example
 
@@ -337,7 +337,7 @@ test("should add and remove a bookmark visible through the other driver port", a
 ```
 
 ```tsx
-// startup/web/index.tsx: composition root
+// hosts/web/index.tsx: composition root
 const productDirectory = new DummyJsonProductDirectoryAdapter(globalThis.fetch.bind(globalThis));
 const bookmarkStore = new MemoryBookmarkStoreAdapter(); // shared by both bookmark use cases
 
@@ -353,7 +353,7 @@ if (root) {
 	);
 }
 
-// startup/web/views/catalog-view.tsx: driver, typed by driver ports only
+// hosts/web/views/catalog-view.tsx: driver, typed by driver ports only
 type CatalogViewProps = {
 	readonly getBookmarks: GetBookmarksPort;
 	readonly getProducts: GetProductsPort;

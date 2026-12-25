@@ -50,7 +50,7 @@ The three reference repositories implement a similar catalog, so their structure
 
 |                              | Flat vertical slices              | Hexagonal                                    | Clean Architecture                                                      |
 | ---------------------------- | --------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------- |
-| Top-level folders            | `<verb>-<noun>/`, `host/`         | `hexagon/`, `adapters/`, `startup/`          | `modules/<context>/<slice>/`, `shared/`, `hosts/`                       |
+| Top-level folders            | `<verb>-<noun>/`, `host/`         | `hexagon/`, `adapters/`, `hosts/`            | `modules/<context>/<slice>/`, `shared/`, `hosts/`                       |
 | Main boundary                | Between capabilities              | Inside versus outside                        | Between modules, slices, and layers                                     |
 | Files to add a query with UI | 3: function, view, entry point    | 2 in the hexagon, plus the view              | 7: use case, controller, presenter, view model, hook, view, entry point |
 | Files to add a data provider | Usually 0: inline or thin wrapper | 2: driven port and adapter                   | 5: entity, gateway, data source, provider, entry point                  |
@@ -65,7 +65,7 @@ The three reference repositories implement a similar catalog, so their structure
 - In layered styles, source imports point inward and outer code implements inner-owned contracts. Flat slices need no artificial layers; keep their I/O explicit.
 - Reach a slice, hexagon, or module through its entry point, never its internals. Clean's inner layers have one exception, described in its reference.
 - In TypeScript/JavaScript, an entry point is a barrel (`index.ts` or `index.js`) containing only re-exports, including type-only ones: no local declarations or executable code. Keep wiring in the composition root. In other languages, use the idiomatic module and export conventions.
-- Compose slices and modules in one outer place (`host/`, `startup/<driver>/`, `hosts/<driver>/`); keep business rules out of it.
+- Compose slices and modules in one outer place (`host/` in flat slices, `hosts/<driver>/` in hexagonal and Clean); keep business rules out of it.
 - Share late: duplicate small contracts until the sharing threshold (`cohesion-coupling.md`) is met.
 
 ## Grow or shrink
