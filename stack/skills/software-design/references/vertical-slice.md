@@ -2,7 +2,7 @@
 
 Code grouped by capability, each slice using the simplest inner design that fits, following the reference implementation at https://github.com/adbayb/vertical-slice-architecture (a TypeScript and React catalog: browse products, toggle bookmarks, list bookmarks) and Jimmy Bogard's description (https://www.jimmybogard.com/vertical-slice-architecture/). Goal: maximize cohesion inside a slice, minimize coupling between slices. Names and files below are TypeScript; apply the target language's conventions (`language-conventions.md`). This reference is exempt from the line budget: keep it exhaustive.
 
-This reference owns the slice folder and the flat inner style. When a slice or module needs ports or layers, `architecture-styles.md` decides and `hexagonal.md` or `clean-architecture.md` takes over inside it.
+Vertical slicing decides where code lives, not how it is built inside. A slice can be flat, hexagonal, or Clean, and neighbors can differ. This reference owns the slice folder and flat slices; `architecture-styles.md` owns the choice, and `hexagonal.md` and `clean-architecture.md` own their inner structure.
 
 ## Structure
 
@@ -67,11 +67,10 @@ Prefer the first option that works:
 
 ### Inside a flat slice
 
-- Follow the transaction-script pattern (https://martinfowler.com/eaaCatalog/transactionScript.html): one procedure per request, holding validation, calculation, and data access directly or through a thin wrapper. Extract shared subtasks as helper functions. The pattern alone does not make a multi-step write atomic: open a database transaction when the steps must succeed together.
+- Use a transaction script by default, and move to another pattern only on its signal (Patterns inside a slice, below).
 - Prefer pure functions for queries and transitions: explicit input, returned output, no mutation of the input. Keep I/O at the slice edge and pass it as a parameter when a test needs to replace it.
 - Use functions by default. Use a class inside a slice only for stateful collaborators, lifecycle management, or invariants that need encapsulation.
 - Add no repository, service, port, adapter, event bus, or dependency injection layer without a present boundary to protect: with no replaceable I/O or complex invariant they are indirection only.
-- Slices need not look alike. One slice may grow a domain model or ports while its neighbors stay flat.
 
 ### Host
 
@@ -84,11 +83,85 @@ Prefer the first option that works:
 | ------------------------------- | ----------------------------------- | ------------------------------------------------------------ |
 | Package by feature              | `<verb>-<noun>/`                    | One home per capability                                      |
 | Composition root                | `host/app.tsx`                      | Wiring slices and owning shared state                        |
-| Transaction script              | `<slice>.ts`                        | One small operation, no layered domain model                 |
+| **Transaction script**          | `<slice>.ts`                        | Default behavior pattern: one procedure per request          |
 | Pure query and state transition | `getProducts`, `toggleBookmark`     | Deterministic results, tests without setup                   |
 | Slot                            | `actionSlot` prop                   | Composing another slice's UI without importing it            |
 | Immutable update                | `toggleBookmark` and the host state | Returning the next value instead of mutating the current one |
 | Deliberate contract duplication | `Bookmark`, `ToggleBookmarkItem`    | Keeping small slice contracts independently changeable       |
+
+## Patterns inside a slice
+
+Pick the pattern per slice. The logic patterns are alternatives; MVVM concerns the UI and combines with either.
+
+| Pattern                      | Organizes | Use when                                                                   | Move on when                                  |
+| ---------------------------- | --------- | -------------------------------------------------------------------------- | --------------------------------------------- |
+| Transaction script (default) | Behavior  | One request reads as one procedure                                         | The same rule recurs across procedures        |
+| Domain model                 | Behavior  | Invariants must hold across several operations                             | Rules also need isolation from I/O: hexagonal |
+| MVVM                         | UI state  | View state is the hard part: drafts, undo, cross-field or multi-step state | The complexity turns out to be business rules |
+
+### Transaction script
+
+The default for every slice (https://martinfowler.com/eaaCatalog/transactionScript.html): one procedure handles one request from start to end.
+
+- Name the procedure after the slice. Validate the input, load data, calculate, store, and return, in that order and in one readable function.
+- Call the database or API directly or through a thin wrapper. Pass that call as a parameter when a test must replace it; do not add a port or repository for it.
+- Extract a shared subtask as a helper function in the same slice, not as a service layer.
+- The pattern alone does not make a multi-step write atomic: open a database transaction when the steps must succeed together.
+- A pure transition such as `toggleBookmark` is the smallest form: no I/O, so the caller stores the result.
+
+```ts
+// cancel-order/cancel-order.ts: one request, one procedure, explicit I/O
+export type CancelOrderInput = Readonly<{ orderId: string }>;
+
+export const cancelOrder = async (input: CancelOrderInput, database: Database): Promise<void> => {
+	// Both writes succeed or fail together, and the row lock blocks a concurrent shipment.
+	await database.transaction(async (transaction) => {
+		const order = await transaction.findOrderForUpdate(input.orderId);
+
+		if (!order) {
+			throw new Error(`Order ${input.orderId} does not exist`);
+		}
+
+		if (order.status !== "pending") {
+			throw new Error("Only a pending order can be cancelled");
+		}
+
+		await transaction.updateOrderStatus(order.id, "cancelled");
+		await transaction.releaseStock(order.items);
+	});
+};
+```
+
+### MVVM
+
+The reference repository has no MVVM slice; these rules are this skill's own.
+
+- View: renders the viewmodel and forwards user actions. No decisions.
+- Viewmodel: holds view state and its transitions. It does no I/O itself: data access arrives as parameters or callbacks. Test it without rendering.
+- Model: the slice's behavior, such as its transaction script. Business rules stay there, not in the viewmodel.
+- In React, a pure reducer with a thin hook around it is usually enough: `<slice>-view-model.ts` and `<slice>-view.tsx`. Skip it when a few `useState` calls stay readable.
+- It also fits the driver side of a hexagon (`hosts/<driver>/views/`). In Clean, the presenter already produces a view model: do not add a second one for output formatting.
+
+## Hexagonal or Clean inside slices
+
+Vertical slicing stays in place when a slice needs more protection.
+
+**Hexagon inside one slice**, while its neighbors stay flat:
+
+```text
+src/
+├── get-products/                     # flat: transaction script
+├── quote-price/                      # hexagonal: rules and two tax providers
+│   ├── hexagon/                      # domain, ports, use cases, index.ts
+│   ├── adapters/                     # one folder per technology
+│   └── index.ts                      # use case, driver port, and adapters for the host
+└── host/                             # builds adapters, injects them, composes slices
+```
+
+- Apply the dependency rules of `hexagonal.md` inside the slice; the application's `host/` replaces its `hosts/`.
+- When several slices start sharing entities or driven ports, move them into one hexagon for the module or application, where each capability becomes a driver port and a use case.
+
+**Clean layers inside slices:** `clean-architecture.md` is vertical slicing with layers. Modules contain feature slices, and each slice contains `use-cases/`, `adapters/`, and `frameworks/`. Apply it to a whole module, since its shared kernel and recipe pay off only when repeated; for a single slice, prefer a hexagon.
 
 ## Growing a slice
 
@@ -99,7 +172,8 @@ Change only the slice that hurts; its neighbors and the host keep using the same
 | One procedure is long but has one flow                     | Extract private helper functions in the same folder |
 | The same rule recurs across operations                     | Give it one owner: a domain function or type        |
 | Invariants must hold across several operations             | Introduce a domain model in the slice               |
-| I/O must be replaceable, or several drivers call the rules | Apply `hexagonal.md`                                |
+| View state is the hard part                                | Apply MVVM to the slice's UI                        |
+| I/O must be replaceable, or several drivers call the rules | Put a hexagon inside the slice (`hexagonal.md`)     |
 | Several rule-heavy contexts need one enforced recipe       | Apply `clean-architecture.md` to those modules      |
 
 A slice is a code boundary, not a deployment boundary. A separately deployed system would also own its data and UI and integrate through stable APIs or messages.

@@ -22,7 +22,7 @@ Bare acronyms are expanded once here; references rely on this glossary.
 - **YAGNI**: You Aren't Gonna Need It. **KISS**: Keep It Simple, Stupid. **DRY**: Don't Repeat Yourself.
 - **POLA**: Principle of Least Astonishment. **CQS**: Command Query Separation. **CQRS**: Command Query Responsibility Segregation.
 - **FIRST**: Fast, Independent, Repeatable, Self-validating, Timely.
-- **REST**: Representational State Transfer. **RPC**: Remote Procedure Call. **MVC**: Model-View-Controller. **MVVM**: Model-View-ViewModel. **MVP**: Model-View-Presenter.
+- **REST**: Representational State Transfer. **RPC**: Remote Procedure Call. **MVC**: Model-View-Controller. **MVVM**: Model-View-ViewModel.
 - **API**: Application Programming Interface. **I/O**: Input/Output. **DB**: database. **DTO**: Data Transfer Object. **ORM**: Object-Relational Mapper. **SDK**: Software Development Kit. **HTTP**: Hypertext Transfer Protocol. **CLI**: Command-Line Interface. **FS**: file system.
 - **DI**: Dependency Injection. **ID**: identifier. **OO**: object-oriented. **SQL**: Structured Query Language. **UI**: user interface. **JSON**: JavaScript Object Notation. **ASCII**: American Standard Code for Information Interchange. **PR**: pull request. **CRUD**: Create, Read, Update, Delete.
 
@@ -39,7 +39,7 @@ Ask when a wrong guess is costly; otherwise choose the sensible default and stat
 ### 2. Shape the slice
 
 - Load `references/language-conventions.md` and `references/architecture-styles.md`; decide the target language's module, test, naming, and documentation conventions, then choose the slice boundary and inner style before writing code.
-- Load only the chosen style's reference: `references/vertical-slice.md` for flat slices, `references/hexagonal.md` for hexagonal, or `references/clean-architecture.md` for Clean Architecture; skip all three for MVVM and for changes that add no unit to an existing structure.
+- Load only the chosen style's reference: `references/vertical-slice.md` for flat slices, their inner patterns (transaction script, MVVM), or a hexagon inside one slice; `references/hexagonal.md` for hexagonal; `references/clean-architecture.md` for Clean Architecture. Skip all three for changes that add no unit to an existing structure.
 - State the choice and its deciding signal in one sentence.
 
 ### 3. Design the public surface
@@ -94,7 +94,7 @@ Write request: "Add a refund endpoint."
 
 - Slice: `src/refund-order/` owns the use case end to end.
 - API surface: `refundOrder(input: RefundOrderInput): Result<Refund>`; no speculative flags or routes.
-- Inner style: flat slice, because the refund is one procedure; the payment call is an explicit parameter.
+- Inner style: flat slice with a transaction script, because the refund is one procedure; the payment call is an explicit parameter.
 - Principles/patterns: SRP at the use-case boundary; no named pattern needed.
 - Testability and verification: fakes replace the payment call and clock; approval, rejection, and missing-order tests and type checks pass.
 - Last line: "The new endpoint is a public contract; want a review-mode pass in a fresh context?"

@@ -2,6 +2,8 @@
 
 Layered slices inside business modules, following the reference implementation at https://github.com/adbayb/clean-architecture (a TypeScript and React modular monolith: a catalog module, a bookmark module, a web host, and a shared kernel in one package). Entities and use cases stay independent of views, data sources, and frameworks; source imports point inward only. Names and files below are TypeScript and follow the reference strictly; in another language keep the same roles, suffixes, and layout, and apply that language's casing and module conventions (`language-conventions.md`). This reference is exempt from the line budget: keep it exhaustive.
 
+It combines with vertical slicing instead of replacing it: modules contain vertical slices, and the layers live inside each slice (`architecture-styles.md`).
+
 ## Structure
 
 ```text
