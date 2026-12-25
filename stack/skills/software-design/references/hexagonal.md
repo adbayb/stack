@@ -1,289 +1,362 @@
 # Hexagonal Architecture
 
-Ports and adapters inside one slice, following https://jmgarridopaz.github.io/content/hexagonalarchitecture-ig/intro.html (faithful to Cockburn) for ports, adapters, startup, and test strategy, and the common hexagon layout of Hombergs' BuckPal (https://reflectoring.io/spring-hexagonal/) and devonfw (https://devonfw.github.io/docs/java/current/architecture/hexagonal_architecture.html) for separating domain entities from use cases. Goal: drivers drive the hexagon in isolation from real devices; test cases are the first drivers, the hexagon is done when it passes with test doubles, and real adapters come after. Names and files below are TypeScript; apply the target language's conventions (`language-conventions.md`). This reference is exempt from the line budget: keep it exhaustive.
+Ports and adapters around one application core, following the reference implementation at https://github.com/adbayb/hexagonal-architecture (a TypeScript and React catalog: browse products, toggle bookmarks, list bookmarks). It applies Cockburn's pattern (https://alistair.cockburn.us/hexagonal-architecture/) with Garrido de Paz's development sequence (https://jmgarridopaz.github.io/content/hexagonalarchitecture-ig/intro.html). Goal: drivers use the application without real devices, so test cases are the first drivers and the hexagon is done when it passes with test doubles. Names and files below are TypeScript; apply the target language's conventions (`language-conventions.md`). This reference is exempt from the line budget: keep it exhaustive.
 
 ## Structure
 
 ```text
-src/parking/
-├── hexagon/                                  # depends on nothing outside itself
-│   ├── index.ts                              # hexagon public API (re-exports only)
-│   ├── domain/                               # what is true regardless of any use case
-│   │   ├── permit.ts                         # entity (identity, invariants)
-│   │   └── money.ts                          # value object
-│   ├── ports/                                # the hexagon's public contracts
-│   │   ├── driver/                           # actors ask the hexagon (use-case ports)
-│   │   │   ├── park-car-port.ts              # ParkCarPort + input/output DTOs
-│   │   │   └── check-car-port.ts             # CheckCarPort + DTOs
-│   │   └── driven/                           # the hexagon asks the outside world
-│   │       ├── rates-port.ts                 # RatesPort
-│   │       ├── permit-storage-port.ts        # PermitStoragePort (exchanges entities)
-│   │       ├── payment-port.ts               # PaymentPort
-│   │       └── clock-port.ts                 # ClockPort
-│   └── use-cases/                            # what the application does: implement driver ports
-│       ├── park-car.ts                       # ParkCar implements ParkCarPort
-│       ├── park-car.test.ts                  # first driver: use case + fake adapters
-│       ├── check-car.ts                      # CheckCar implements CheckCarPort
-│       └── check-car.test.ts
-├── adapters/                                 # grouped by technology, then by port name
-│   ├── http/park-car-port.ts                 # HttpParkCar (driver, real)
-│   ├── cli/check-car-port.ts                 # CliCheckCar (driver, real)
-│   ├── fake/{rates,permit-storage,payment,clock}-port.ts   # default driven doubles
-│   ├── file/rates-port.ts                    # FileRates (driven, real)
-│   ├── postgres/permit-storage-port.ts       # PostgresPermitStorage
-│   ├── card-gateway/payment-port.ts          # CardGatewayPayment
-│   └── system/clock-port.ts                  # SystemClock
-└── startup/                                  # composition roots, one per driver technology
-    ├── http.ts
-    └── cli.ts
+src/
+├── hexagon/                                          # imports nothing outside itself
+│   ├── index.ts                                      # only entry point (re-exports)
+│   ├── domain/                                       # entities and their invariants
+│   │   ├── bookmark.ts
+│   │   └── product.ts
+│   ├── ports/
+│   │   ├── driver/                                   # what drivers can ask
+│   │   │   ├── get-bookmarks-port.ts
+│   │   │   ├── get-products-port.ts
+│   │   │   └── toggle-bookmark-port.ts
+│   │   └── driven/                                   # what the application needs
+│   │       ├── bookmark-store-port.ts
+│   │       └── product-directory-port.ts
+│   └── use-cases/                                    # one implementation per driver port
+│       ├── get-bookmarks.ts
+│       ├── get-products.ts
+│       ├── get-products.test.ts                      # first driver: test + doubles
+│       ├── toggle-bookmark.ts
+│       └── toggle-bookmark.test.ts
+├── adapters/                                         # driven adapters, by technology
+│   ├── dummy-json/
+│   │   ├── dummy-json-product-directory-adapter.ts
+│   │   └── dummy-json-product-directory-adapter.test.ts
+│   └── memory/
+│       ├── memory-bookmark-store-adapter.ts
+│       └── memory-bookmark-store-adapter.test.ts
+├── startup/                                          # one composition root per driver
+│   └── web/
+│       ├── index.tsx                                 # builds adapters and use cases, mounts
+│       ├── index.test.tsx
+│       └── views/                                    # the web driver
+│           ├── catalog-view.tsx
+│           └── catalog-view.test.tsx
+└── architecture.test.ts                              # checks source dependencies
 ```
 
-The three hexagon folders split by role, not by layer rank:
-
-- `domain/` holds entities, value objects, invariants, and pure domain services. It imports nothing. The name stays `domain` (not `entities` or `model`): it is the DDD and hexagonal norm (BuckPal, devonfw, Hexagontk), covers more than entities, and does not blur the line with Clean's `entities/`.
-- `ports/` holds the contracts, split by direction: `driver/` ports are implemented by `use-cases/`, `driven/` ports by `adapters/`. Ports are the hexagon's public interfaces, not a dependency layer outside it.
-- `use-cases/` holds application rules: one unit per driver port, orchestrating domain objects and driven ports.
-
-Adapters and startup enter the hexagon only through `hexagon/index.ts`. For a tiny slice (one or two use cases), a flat hexagon is fine (`park-car-port.ts`, `park-car.ts`, `permit.ts` side by side); adopt the folders once entities or invariants are shared (Gall's Law). Do not add `application/`, `core/`, or `services/` wrapper folders: the hexagon is already the boundary.
-
-## Hexagonal versus Clean
-
-Both keep source imports pointing inward, with the inner circle owning contracts that the outside implements. Choose by need (`architecture-styles.md`): hexagonal for swappable technologies and drivers around one use-case set, Clean for strict layers, presenter-based output, and enterprise rules shared across modules.
-
-| Hexagonal                                | Clean                                             |
-| ---------------------------------------- | ------------------------------------------------- |
-| `domain` (entities, value objects)       | `entities/`                                       |
-| `use-cases` (driver port implementers)   | `use-cases/` (interactors)                        |
-| Driver port (`ParkCarPort`)              | Input boundary (`UseCaseInputBoundary`)           |
-| Driven port (`PermitStoragePort`)        | Gateway boundary (`ProductEntityGatewayBoundary`) |
-| Driver adapter (`HttpParkCar`)           | Controller plus view                              |
-| Driven adapter (`PostgresPermitStorage`) | Gateway plus data source                          |
-| `startup/<tech>`                         | `hosts/<driver>`                                  |
-
-Remaining differences: Clean pushes output through an output boundary and presenter while a driver port returns an output DTO; Clean splits the outside into `adapters/` and `frameworks/` while hexagonal has one outside grouped by technology; Clean slices folders per feature with layers inside, hexagonal groups by role.
+- **Scope:** one hexagon per application or per module (bounded context). Capabilities appear as driver ports and use cases. Do not wrap each small capability in its own hexagon.
+- **Inside versus outside** is the only boundary the pattern defines. The `domain`, `ports`, and `use-cases` split is an internal choice shared with BuckPal and devonfw; keep it, but do not add `application/`, `core/`, or `services/` wrappers.
+- **Driver versus driven** states who starts the conversation, not which side matters more.
+- **Other drivers:** the reference ships a web driver, whose views live in `startup/web/views/`. For HTTP or CLI, put the translation in `adapters/<tech>/` and its composition in `startup/<driver>/`.
 
 ## Naming
 
-| Element        | Form                                      | Example                                             |
-| -------------- | ----------------------------------------- | --------------------------------------------------- |
-| Driver port    | use-case verb phrase + `Port`             | `ParkCarPort`, `CheckCarPort`                       |
-| Driver DTOs    | use-case verb phrase + `Input`/`Output`   | `ParkCarInput`, `ParkCarOutput`                     |
-| Use case       | driver port name minus `Port`             | `ParkCar` implements `ParkCarPort`                  |
-| Driven port    | role noun + `Port`                        | `PermitStoragePort`, `RatesPort`, `ClockPort`       |
-| Adapter        | tech + port name minus `Port`             | `HttpParkCar`, `PostgresPermitStorage`, `FakeRates` |
-| Adapter file   | `adapters/<tech>/<port-file-name>.ts`     | `adapters/postgres/permit-storage-port.ts`          |
-| Entity         | domain noun inside `hexagon/domain/`      | `Permit`                                            |
-| Value object   | domain noun inside `hexagon/domain/`      | `Money`                                             |
-| Startup        | driver technology                         | `startup/http.ts`, `startup/cli.ts`                 |
-| Driver adapter | extends `DriverAdapter<Port>` when shared | `HttpParkCar extends DriverAdapter<ParkCarPort>`    |
+| Element            | File                                         | Symbol                                      |
+| ------------------ | -------------------------------------------- | ------------------------------------------- |
+| Entity             | `hexagon/domain/<entity>.ts`                 | `Product`, `Bookmark`                       |
+| Driver port        | `hexagon/ports/driver/<verb>-<noun>-port.ts` | `GetProductsPort`                           |
+| Driver port method | in the port                                  | `getProducts` (use-case name)               |
+| Use case           | `hexagon/use-cases/<verb>-<noun>.ts`         | `GetProducts` (port minus `Port`)           |
+| Driven port        | `hexagon/ports/driven/<role>-port.ts`        | `ProductDirectoryPort`, `BookmarkStorePort` |
+| Driven adapter     | `adapters/<tech>/<tech>-<role>-adapter.ts`   | `DummyJsonProductDirectoryAdapter`          |
+| Test double        | in the use-case test                         | `BookmarkStoreDouble`                       |
+| Composition root   | `startup/<driver>/index.ts(x)`               | none                                        |
+| View               | `startup/<driver>/views/<name>-view.tsx`     | `CatalogView`                               |
 
-The adapter name does not encode driver or driven: the side comes from the port. Ports name a purpose, never a technology (`PostgresPort`) or a bare entity (`PermitPort`). No `Service`, `Impl`, or `Adapter` suffixes: the folder already says the role.
+Ports name a purpose in the application's language, never a technology (`HttpPort`) or a bare entity (`ProductPort`). Do not claim more than the contract gives: `ProductDirectoryPort` is not a general repository. Avoid `Service`, `Manager`, and `Impl`.
 
-## Port interfaces
+## Dependencies
 
-```ts
-// hexagon/ports/driver/park-car-port.ts: driver ports exchange DTOs, never entities
-export type ParkCarInput = {
-	plate: string;
-	zone: string;
-	minutes: number;
-	paymentCard: PaymentCardInput;
-};
-export type PaymentCardInput = { number: string; cvv: string; expirationDate: string };
-export type ParkCarOutput = {
-	permitId: string;
-	plate: string;
-	startsAt: Date;
-	expiresAt: Date;
-	price: MoneyOutput;
-};
-export type MoneyOutput = { amount: number; currency: string };
-export type ParkCarPort = { parkCar(input: ParkCarInput): Promise<ParkCarOutput> };
+| Part             | May import                                         | Runtime role                                     |
+| ---------------- | -------------------------------------------------- | ------------------------------------------------ |
+| `domain/`        | Other `domain/` files                              | Hold data and validate invariants                |
+| `ports/driver/`  | Hexagon-owned types; expose no entity              | Declare an operation a driver can call           |
+| `ports/driven/`  | `domain/` types                                    | Declare a capability the application needs       |
+| `use-cases/`     | `domain/`, `ports/`                                | Implement one driver port, call driven ports     |
+| `adapters/`      | `hexagon/index.ts` and their own technology        | Implement a driven port, translate external data |
+| `startup/` views | Driver port types from `hexagon/index.ts`, UI code | Drive the application, format output             |
+| `startup/` entry | `hexagon/index.ts`, adapters, views                | Compose and run                                  |
 
-// hexagon/ports/driver/check-car-port.ts
-export type CheckCarInput = { plate: string; zone: string };
-export type CheckCarOutput = { illegallyParked: boolean };
-export type CheckCarPort = { checkCar(input: CheckCarInput): Promise<CheckCarOutput> };
-
-// hexagon/ports/driven/rates-port.ts: named for the role the hexagon needs, not the tech
-export type RatesPort = { findByZone(zone: string): Promise<Rate> };
-
-// hexagon/ports/driven/permit-storage-port.ts: driven ports exchange domain entities
-export type PermitStoragePort = {
-	findActive(plate: string, zone: string): Promise<Permit | undefined>;
-	save(permit: Permit): Promise<void>;
-};
-
-// hexagon/ports/driven/payment-port.ts
-export type PaymentPort = { charge(card: PaymentCardInput, amount: Money): Promise<void> };
-
-// hexagon/ports/driven/clock-port.ts
-export type ClockPort = { now(): Date };
-```
-
-Each port file publishes its interface plus its data types and hides any implementation. Pass the clock as a parameter or through `ClockPort`, never `new Date()` inside the hexagon.
-
-```ts
-// shared helper (optional): base class for driver adapters
-export abstract class DriverAdapter<Port> {
-	protected constructor(private readonly port: Port) {}
-
-	protected driverPort(): Port {
-		return this.port;
-	}
-
-	abstract run(): void;
-}
-```
+Dependency direction is a source property. At runtime `GetProducts` calls out to an adapter, but it imports only the port.
 
 ## Rules
 
-- Hexagon = domain, use cases, and ports. It implements driver ports, receives driven ports by constructor, and imports nothing from `adapters/`, `startup/`, or frameworks. Inside the hexagon: `domain/` imports nothing; `use-cases/` import `domain/` and `ports/`; driven ports import `domain/` only for entity exchange. Driver ports never expose entities, so adapters never import `domain/`. Adapters and startup import only through `hexagon/index.ts`, and adapters use it for types only.
-- Ports belong to the hexagon (not a dependency layer) and are grouped by side: driver (actors ask the hexagon) vs driven (the hexagon asks repositories, recipients, remote systems).
-- Ports name a purpose, never a technology or a bare entity. One driver port per use case, implemented by one use-case unit of the same name; each port publishes its interface plus DTOs and hides its implementation. Keep use-case units small: orchestrate, and push invariants into `domain/`.
-- Configurable Dependency (Cockburn): the one who triggers must know the dependency. Driver adapter -> driver port; hexagon -> driven port. The hexagon never knows concrete adapters.
-- Keep a port in the slice that consumes it; promote a port, entity, or adapter used by other slices only past the sharing threshold (`cohesion-coupling.md`), never into a module-level `domain/`, `infrastructure/`, or `features/` tree.
-- Adapters are grouped by tech, then port (`adapters/<tech>/<port-file-name>`); the side comes from the port. Provide at least two per port: a default adapter for isolated tests (driver: test harness; driven: stub, fake, or mock per xUnit test-double kinds) and a real one. Each depends on the hexagon at exactly one port (SRP), maps between tech and port data types at the boundary, and never imports another adapter.
-- Startup: one entry per driver technology (`startup/<tech>`); tests wire their own doubles. Per entry: 1. instantiate one driven adapter per driven port, 2. instantiate the use cases injecting them, 3. instantiate driver adapters with their driver ports, 4. run them.
-- Development sequence (test cases are the first driver):
+### Domain
 
-| Stage | Driver side | Hexagon   | Driven side  |
-| ----- | ----------- | --------- | ------------ |
-| S1    | test cases  | hardcoded | none         |
-| S2    | test cases  | real      | test doubles |
-| S3    | real        | real      | test doubles |
-| S4    | test cases  | real      | real         |
-| S5    | real        | real      | real         |
+- Entities validate in the constructor and reject invalid values, so an instance is always valid. They keep rules that need no I/O (`product.matches(term)`) and return plain data for drivers (`summarize()`).
+- Entities know no framework, storage, table, or JSON shape. TypeScript `readonly` and `private` are compile-time checks, not runtime guarantees; use a private constructor or brand when bypassing validation would cause harm.
+- Use an explicit precision and rounding policy for money once the application calculates with it.
+- Pass time and randomness in as parameters or driven ports; never read them inside the hexagon.
 
-S1 derives driver ports from acceptance scenarios against a hardcoded hexagon (it can stand in while real driver adapters are built in S3). S2 makes the business logic "done", tested in isolation with driven doubles; its acceptance tests become regression tests. S4-S5 add real driven then driver adapters. Name tests by what they exercise (which components, which doubles).
+### Ports
 
-- Persistence Ignorance: entities do not extend ORM base classes, carry decorators, or know table names; adapters map entities to rows.
-- Enforce the dependency rules in tooling (`architecture-styles.md`): `domain/` imports nothing outside itself; `use-cases/` import only `domain/` and `ports/`; the hexagon imports nothing from `adapters/` or `startup/`; adapters import only types from `hexagon/index.ts`; no adapter-to-adapter imports.
+- One driver port per operation, with one method named after the use case. A driver depends on exactly what it calls.
+- Driver ports exchange plain data. Declare the input and output types in the port file and keep them private; consumers derive them with `Parameters` and `ReturnType`. Export one only when derivation hurts readability.
+- Driven ports state what the use cases need, not what the provider offers. They exchange domain entities and stay as small as current use cases require.
+- Document semantics a type cannot show, such as ordering, partial results, or atomicity. Two implementations of one type can still behave differently.
+
+### Use cases
+
+- One class or factory per driver port, receiving driven ports by constructor. It coordinates entities and driven ports; invariants stay in `domain/`.
+- Application behavior such as search, sort, and the toggle decision lives here, never in the view or the store.
+- Validate before the first read or write: `ToggleBookmark` builds the `Bookmark` first, so invalid input changes nothing.
+- A read-then-write use case is not safe for concurrent clients. With shared storage, give the driven port an atomic operation or another concurrency strategy.
+
+### Driven adapters
+
+- One adapter implements one driven port for one technology and never imports another adapter.
+- Validate external data at the boundary, then construct entities. Treat responses as `unknown`; HTTP errors, timeouts, and malformed payloads reject instead of passing for an empty result.
+- Bound remote calls with a timeout. Inject the technology client (`fetch`, SQL client) so tests control responses without a network.
+
+### Startup and drivers
+
+- Startup is the only code that knows both sides. Per entry: 1. build one driven adapter per driven port, 2. inject them into the use cases, 3. pass the use cases to the driver as driver ports, 4. run.
+- Use cases that share state must share one adapter instance: two `MemoryBookmarkStoreAdapter` instances would be two bookmark lists.
+- Wire by hand; add no dependency injection container or service locator without a present need.
+- Views receive driver ports as props. They own presentation state (loading, errors, drawer), format values, and ignore stale responses. They never call a driven port or an adapter.
+
+### Failures
+
+Failures are thrown errors or rejected promises: entities throw, adapters reject, use cases let them pass, and the driver catches and presents them. If the project already returns result values, use them in every port instead of mixing both.
+
+## Development sequence
+
+| Stage | Driver     | Hexagon   | Driven side  | Purpose                                     |
+| ----- | ---------- | --------- | ------------ | ------------------------------------------- |
+| S1    | test cases | hardcoded | none         | Establish the driver port and test harness  |
+| S2    | test cases | real      | test doubles | Finish application behavior without devices |
+| S3    | real       | real      | test doubles | Exercise the real driver alone              |
+| S4    | test cases | real      | real         | Exercise the driven integration             |
+| S5    | real       | real      | real         | Run the assembled application               |
+
+These are stages, not variants to keep in the repository. S2 scenarios stay as regression tests.
+
+| Test scope                | Drives                            | Verifies                                          |
+| ------------------------- | --------------------------------- | ------------------------------------------------- |
+| `hexagon/use-cases/`      | Real use case, in-memory doubles  | Rules, ordering, empty results, propagated errors |
+| `adapters/`               | Real adapter, controlled response | Mapping, invalid payloads, failures               |
+| `startup/<driver>/views/` | Real view, controlled use cases   | Loading, errors, out-of-order responses           |
+| `startup/<driver>/`       | Real composition, stubbed network | Wiring and shared instances                       |
+| `architecture.test.ts`    | Source imports                    | Dependency rules                                  |
+
+Doubles do not prove that a real adapter honors the port: test each adapter too.
+
+## Extending
+
+- **New driven technology:** implement the existing port in `adapters/<tech>/`, map at that boundary, test success and failure, wire it in startup. Use-case tests stay unchanged.
+- **New driver:** call the existing driver ports and add a startup entry. Never call a driven port from a driver: that bypasses the use cases.
+- **New behavior:** define the driver port, write scenarios with doubles, implement the use case and domain, then connect real adapters.
+
+## Classes or functions
+
+The pattern requires neither. The reference uses classes for entities, use cases, and adapters so that roles, implemented ports, and dependencies are visible; React components stay functions. Choose one style per codebase.
+
+| Concern          | Class                           | Function                                        |
+| ---------------- | ------------------------------- | ----------------------------------------------- |
+| Port conformance | `implements GetProductsPort`    | Factory with return type `GetProductsPort`      |
+| Dependencies     | Constructor arguments in fields | Factory arguments in a closure                  |
+| State            | Private field                   | Closure variable, one store per factory call    |
+| Validation       | Constructor throws              | Factory validates; callers must use the factory |
+
+```ts
+const createGetBookmarks = (bookmarkStore: BookmarkStorePort): GetBookmarksPort => ({
+	async getBookmarks() {
+		const bookmarks = await bookmarkStore.findAll();
+
+		return bookmarks.map((bookmark) => bookmark.summarize());
+	},
+});
+```
+
+## Hexagonal versus Clean
+
+Both keep source imports pointing inward, with the inside owning contracts that the outside implements. `architecture-styles.md` owns the choice.
+
+| Hexagonal                                           | Clean (`clean-architecture.md`)                      |
+| --------------------------------------------------- | ---------------------------------------------------- |
+| `domain/`                                           | `entities/` in an entity slice                       |
+| Use case (`GetProducts`)                            | Interactor (`GetProductsInteractor`)                 |
+| Driver port (`GetProductsPort`)                     | Input boundary (`UseCaseInputBoundary`)              |
+| Returned plain data, formatted by the view          | Output boundary and presenter producing a view model |
+| Driven port (`ProductDirectoryPort`)                | Gateway boundary (`ProductEntityGatewayBoundary`)    |
+| Driven adapter (`DummyJsonProductDirectoryAdapter`) | Entity gateway plus data source                      |
+| `startup/<driver>`                                  | `hosts/<driver>` plus providers and hooks            |
+| Thrown errors                                       | `Result` values                                      |
+| Grouped by role around one core                     | Grouped by module, then slice, then layer            |
+
+## Boundary enforcement
+
+Encode the dependency table in tooling. The reference uses `architecture.test.ts`, which parses production `.ts` and `.tsx` files with the TypeScript compiler, collects imports, re-exports, literal dynamic imports, and `require` calls, and asserts:
+
+1. Hexagon files use relative imports only: no package, no framework.
+2. Hexagon imports resolve inside `hexagon/`.
+3. `domain/` imports resolve inside `domain/`.
+4. Relative imports in `adapters/` resolve exactly to the `hexagon/` entry point, which also rules out adapter-to-adapter imports.
+5. Module specifiers are string literals, so nothing escapes the scan.
+
+Startup is exempt because it composes both sides; test files are excluded. The check covers paths, not behavior. Extend it when the layout changes, for example to stop views from importing adapters.
 
 ## Example
 
 ```ts
-// hexagon/domain/money.ts
-export type Money = { readonly amount: number; readonly currency: string };
+// hexagon/domain/bookmark.ts
+export class Bookmark {
+	public readonly id: string;
 
-// hexagon/domain/permit.ts: entity with identity and invariants
-export class Permit {
-	private constructor(
-		readonly id: string,
-		readonly plate: string,
-		readonly zone: string,
-		readonly startsAt: Date,
-		readonly expiresAt: Date,
-		readonly price: Money,
-	) {}
+	public readonly title: string;
 
-	static issue(input: { plate: string; zone: string; minutes: number; rate: Rate; now: Date }) {
-		const expiresAt = new Date(input.now.getTime() + input.minutes * 60_000);
-		const price = {
-			amount: input.rate.perHour * (input.minutes / 60),
-			currency: input.rate.currency,
-		};
-
-		return new Permit(
-			crypto.randomUUID(),
-			input.plate,
-			input.zone,
-			input.now,
-			expiresAt,
-			price,
-		);
-	}
-
-	isActiveAt(now: Date) {
-		return this.startsAt <= now && now < this.expiresAt;
-	}
-}
-
-// hexagon/use-cases/park-car.ts: application rule, implements the driver port
-export class ParkCar implements ParkCarPort {
-	constructor(
-		private readonly rates: RatesPort,
-		private readonly permits: PermitStoragePort,
-		private readonly payment: PaymentPort,
-		private readonly clock: ClockPort,
-	) {}
-
-	async parkCar(input: ParkCarInput): Promise<ParkCarOutput> {
-		const now = this.clock.now();
-		const active = await this.permits.findActive(input.plate, input.zone);
-
-		if (active?.isActiveAt(now)) {
-			throw new Error("An active permit already exists for this zone");
+	public constructor(properties: Pick<Bookmark, "id" | "title">) {
+		if (!properties.id.trim() || !properties.title.trim()) {
+			throw new Error("A bookmark requires an id and title");
 		}
 
-		const rate = await this.rates.findByZone(input.zone);
-		const permit = Permit.issue({ ...input, rate, now });
+		this.id = properties.id;
+		this.title = properties.title;
+	}
 
-		await this.payment.charge(input.paymentCard, permit.price);
-		await this.permits.save(permit);
-
-		return {
-			permitId: permit.id,
-			plate: permit.plate,
-			startsAt: permit.startsAt,
-			expiresAt: permit.expiresAt,
-			price: permit.price,
-		};
+	public summarize() {
+		return { id: this.id, title: this.title };
 	}
 }
 
-// adapters/postgres/permit-storage-port.ts: maps entity <-> row, depends on one port
-export class PostgresPermitStorage implements PermitStoragePort {
-	constructor(private readonly sql: Sql) {}
+// hexagon/ports/driver/toggle-bookmark-port.ts: plain data only
+export type ToggleBookmarkPort = {
+	toggleBookmark: (input: { id: string; title: string }) => Promise<void>;
+};
 
-	async findActive(plate: string, zone: string) {
-		const [row] =
-			await this.sql`select * from permits where plate = ${plate} and zone = ${zone}`;
+// hexagon/ports/driver/get-products-port.ts: supporting types stay private
+export type GetProductsPort = {
+	getProducts: (input: GetProductsInput) => Promise<GetProductsOutput>;
+};
 
-		return row ? toPermit(row) : undefined;
+type GetProductsInput = { query: string; sort: "ascending" | "default" | "descending" };
+
+type GetProductsOutput = readonly {
+	id: string;
+	title: string;
+	brand: string | undefined;
+	price: number;
+	thumbnail: string;
+}[];
+
+// hexagon/ports/driven/bookmark-store-port.ts: exchanges entities
+export type BookmarkStorePort = {
+	create: (bookmark: Bookmark) => Promise<void>;
+	findAll: () => Promise<readonly Bookmark[]>;
+	remove: (id: string) => Promise<void>;
+};
+
+// hexagon/ports/driven/product-directory-port.ts
+export type ProductDirectoryPort = { findAll: () => Promise<readonly Product[]> };
+
+// hexagon/use-cases/toggle-bookmark.ts
+export class ToggleBookmark implements ToggleBookmarkPort {
+	private readonly bookmarkStore: BookmarkStorePort;
+
+	public constructor(bookmarkStore: BookmarkStorePort) {
+		this.bookmarkStore = bookmarkStore;
 	}
 
-	async save(permit: Permit) {
-		await this.sql`insert into permits ${this.sql(toRow(permit))}`;
+	public async toggleBookmark(
+		input: Parameters<ToggleBookmarkPort["toggleBookmark"]>[0],
+	): Promise<void> {
+		const bookmark = new Bookmark(input);
+		const bookmarks = await this.bookmarkStore.findAll();
+
+		if (bookmarks.some((current) => current.id === bookmark.id)) {
+			await this.bookmarkStore.remove(bookmark.id);
+
+			return;
+		}
+
+		await this.bookmarkStore.create(bookmark);
 	}
 }
 
-// adapters/http/park-car-port.ts: driver adapter, knows only the driver port
-export class HttpParkCar {
-	constructor(private readonly parkCar: ParkCarPort) {}
+// hexagon/index.ts: only entry point
+export { Bookmark } from "./domain/bookmark";
+export { Product } from "./domain/product";
+export type { BookmarkStorePort } from "./ports/driven/bookmark-store-port";
+export type { ProductDirectoryPort } from "./ports/driven/product-directory-port";
+export type { GetProductsPort } from "./ports/driver/get-products-port";
+export type { ToggleBookmarkPort } from "./ports/driver/toggle-bookmark-port";
+export { GetProducts } from "./use-cases/get-products";
+export { ToggleBookmark } from "./use-cases/toggle-bookmark";
+// ...GetBookmarks and GetBookmarksPort
 
-	mount(server: Server) {
-		server.post("/permits", async (request) =>
-			this.parkCar.parkCar(parseParkCarInput(request.body)),
-		);
+// adapters/dummy-json/dummy-json-product-directory-adapter.ts
+import { Product } from "../../hexagon";
+import type { ProductDirectoryPort } from "../../hexagon";
+
+export class DummyJsonProductDirectoryAdapter implements ProductDirectoryPort {
+	private readonly get: typeof fetch;
+
+	public constructor(get: typeof fetch) {
+		this.get = get;
+	}
+
+	public async findAll(): Promise<readonly Product[]> {
+		const response = await this.get("https://dummyjson.com/products/", {
+			signal: AbortSignal.timeout(10_000),
+		});
+
+		if (!response.ok) {
+			throw new Error(`The product service returned HTTP ${response.status}`);
+		}
+
+		// parseCatalog and toProduct reject any unexpected shape before building entities.
+		return parseCatalog(await response.json()).map((item: unknown) => toProduct(item));
 	}
 }
 
-// startup/http.ts: composition root for the http driver
-const permits = new PostgresPermitStorage(createSql(process.env.DATABASE_URL));
-const parkCar = new ParkCar(
-	new FileRates(process.env.RATES_PATH),
-	permits,
-	new CardGatewayPayment(process.env.PAYMENT_URL),
-	new SystemClock(),
-);
-const server = createServer();
+// hexagon/use-cases/toggle-bookmark.test.ts: isolated hexagon (S2)
+class BookmarkStoreDouble implements BookmarkStorePort {
+	private bookmarks: Bookmark[] = [];
 
-new HttpParkCar(parkCar).mount(server);
-server.listen(3000);
+	public async create(bookmark: Bookmark) {
+		this.bookmarks.push(bookmark);
+	}
 
-// hexagon/use-cases/park-car.test.ts: use case in isolation with doubles (S2)
-test("should refuse a second active permit for the same zone", async () => {
-	const permits = new FakePermitStorage();
-	const parkCar = new ParkCar(
-		new FakeRates({ A: { perHour: 2, currency: "EUR" } }),
-		permits,
-		new FakePayment(),
-		new FakeClock(new Date("2026-01-05T09:00:00Z")),
-	);
+	public async findAll() {
+		return [...this.bookmarks];
+	}
 
-	await parkCar.parkCar(input);
+	public async remove(id: string) {
+		this.bookmarks = this.bookmarks.filter((bookmark) => bookmark.id !== id);
+	}
+}
 
-	await expect(parkCar.parkCar(input)).rejects.toThrow("active permit");
+test("should add and remove a bookmark visible through the other driver port", async () => {
+	const store = new BookmarkStoreDouble();
+	const toggle = new ToggleBookmark(store);
+	const list = new GetBookmarks(store);
+
+	await toggle.toggleBookmark({ id: "1", title: "Keyboard" });
+	await expect(list.getBookmarks()).resolves.toStrictEqual([{ id: "1", title: "Keyboard" }]);
+	await toggle.toggleBookmark({ id: "1", title: "Keyboard" });
+	await expect(list.getBookmarks()).resolves.toStrictEqual([]);
 });
+```
+
+```tsx
+// startup/web/index.tsx: composition root
+const productDirectory = new DummyJsonProductDirectoryAdapter(globalThis.fetch.bind(globalThis));
+const bookmarkStore = new MemoryBookmarkStoreAdapter(); // shared by both bookmark use cases
+
+const root = document.querySelector("#root");
+
+if (root) {
+	createRoot(root).render(
+		<CatalogView
+			getBookmarks={new GetBookmarks(bookmarkStore)}
+			getProducts={new GetProducts(productDirectory)}
+			toggleBookmark={new ToggleBookmark(bookmarkStore)}
+		/>,
+	);
+}
+
+// startup/web/views/catalog-view.tsx: driver, typed by driver ports only
+type CatalogViewProps = {
+	readonly getBookmarks: GetBookmarksPort;
+	readonly getProducts: GetProductsPort;
+	readonly toggleBookmark: ToggleBookmarkPort;
+};
 ```

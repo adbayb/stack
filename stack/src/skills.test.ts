@@ -19,8 +19,14 @@ const QUOTED_DESCRIPTION = /^description:\s*"(?:[^"\\]|\\.)*"$/mu;
 const MAX_DESCRIPTION_LENGTH = 1024;
 const MAX_SKILL_NAME_LENGTH = 64;
 const MAX_MARKDOWN_LINES = 100;
+
 // Architecture references mirror full reference implementations: exhaustive by design.
-const BUDGET_EXEMPT_REFERENCES = new Set(["clean-architecture.md", "hexagonal.md"]);
+const BUDGET_EXEMPT_REFERENCES = new Set([
+	"clean-architecture.md",
+	"hexagonal.md",
+	"vertical-slice.md",
+]);
+
 const NON_RULE_REFERENCES = new Set(["sources.md"]);
 const REVIEW_REFERENCE = /^review(?:-[a-z0-9-]+)?\.md$/u;
 const PREREQUISITE = /^([a-z0-9]+(?:-[a-z0-9]+)*)(?: >=(\d+\.\d+\.\d+))?$/u;
