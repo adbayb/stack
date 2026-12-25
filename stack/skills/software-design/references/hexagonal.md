@@ -42,7 +42,7 @@ src/
 └── architecture.test.ts                              # checks source dependencies
 ```
 
-- **Scope:** one hexagon per application or per module (bounded context). Capabilities appear as driver ports and use cases. Do not wrap each small capability in its own hexagon.
+- **Scope:** one hexagon per application, per module, or inside one vertical slice that alone needs it. The reference uses one per application, where each capability is a driver port and a use case. Prefer a shared hexagon when capabilities share entities or driven ports, and do not wrap a capability without rules. `vertical-slice.md` shows the single-slice layout.
 - **Inside versus outside** is the only boundary the pattern defines. The `domain`, `ports`, and `use-cases` split is an internal choice shared with BuckPal and devonfw; keep it, but do not add `application/`, `core/`, or `services/` wrappers.
 - **Driver versus driven** states who starts the conversation, not which side matters more.
 - **Other drivers:** the reference ships a web driver, whose views live in `hosts/web/views/`. For HTTP or CLI, put the translation in `adapters/<tech>/` and its composition in `hosts/<driver>/`.
