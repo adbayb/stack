@@ -140,7 +140,7 @@ The reference repository has no MVVM slice; these rules are this skill's own.
 - Viewmodel: holds view state and its transitions. It does no I/O itself: data access arrives as parameters or callbacks. Test it without rendering.
 - Model: the slice's behavior, such as its transaction script. Business rules stay there, not in the viewmodel.
 - In React, a pure reducer with a thin hook around it is usually enough: `<slice>-view-model.ts` and `<slice>-view.tsx`. Skip it when a few `useState` calls stay readable.
-- It also fits the driver side of a hexagon (`hosts/<driver>/views/`). In Clean, the presenter already produces a view model: do not add a second one for output formatting.
+- It also fits the views that drive a hexagon (`hexagonal.md`). In Clean, the presenter already produces a view model: do not add a second one for output formatting.
 
 ## Hexagonal or Clean inside slices
 
@@ -154,11 +154,12 @@ src/
 ├── quote-price/                      # hexagonal: rules and two tax providers
 │   ├── hexagon/                      # domain, ports, use cases, index.ts
 │   ├── adapters/                     # one folder per technology
-│   └── index.ts                      # use case, driver port, and adapters for the host
+│   ├── quote-price-view.tsx          # driver: receives the driver port as a prop
+│   └── index.ts                      # view, use case, driver port, and adapters for the host
 └── host/                             # builds adapters, injects them, composes slices
 ```
 
-- Apply the dependency rules of `hexagonal.md` inside the slice; the application's `host/` replaces its `hosts/`.
+- Apply the dependency rules of `hexagonal.md` inside the slice; the application's `host/` replaces its `hosts/`, and the view sits at the slice root, importing only driver port types from `hexagon/`.
 - When several slices start sharing entities or driven ports, move them into one hexagon for the module or application, where each capability becomes a driver port and a use case.
 
 **Clean layers inside slices:** `clean-architecture.md` is vertical slicing with layers. Modules contain feature slices, and each slice contains `use-cases/`, `adapters/`, and `frameworks/`. Apply it to a whole module, since its shared kernel and recipe pay off only when repeated; for a single slice, prefer a hexagon.
