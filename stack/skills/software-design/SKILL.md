@@ -5,7 +5,7 @@ license: MIT
 metadata:
     author: adbayb
     repository: adbayb/stack
-    version: "1.1.0"
+    version: "1.2.0"
 ---
 
 # Software Design
@@ -38,8 +38,9 @@ Ask when a wrong guess is costly; otherwise choose the sensible default and stat
 
 ### 2. Shape the slice
 
-- Load `references/language-conventions.md` and `references/architecture-styles.md`; decide the target language's module, test, naming, and documentation conventions, then choose the slice boundary and inner style before writing code. For a hexagonal or clean inner style, also load `references/hexagonal.md` or `references/clean-architecture.md`.
-- State the choice in one sentence.
+- Load `references/language-conventions.md` and `references/architecture-styles.md`; decide the target language's module, test, naming, and documentation conventions, then choose the slice boundary and inner style before writing code.
+- Load only the chosen style's reference: `references/vertical-slice.md` for flat slices, `references/hexagonal.md` for hexagonal, or `references/clean-architecture.md` for Clean Architecture; skip all three for MVVM and for changes that add no unit to an existing structure.
+- State the choice and its deciding signal in one sentence.
 
 ### 3. Design the public surface
 
@@ -91,11 +92,11 @@ Review mode: the findings report defined in `references/review.md`, which replac
 
 Write request: "Add a refund endpoint."
 
-- Slice: `src/refund/` owns the use case end to end.
+- Slice: `src/refund-order/` owns the use case end to end.
 - API surface: `refundOrder(input: RefundOrderInput): Result<Refund>`; no speculative flags or routes.
-- Inner style: flat modular; the use case depends on an injected payment port.
+- Inner style: flat slice, because the refund is one procedure; the payment call is an explicit parameter.
 - Principles/patterns: SRP at the use-case boundary; no named pattern needed.
-- Testability and verification: fakes replace the payment port and clock; approval, rejection, and missing-order tests and type checks pass.
+- Testability and verification: fakes replace the payment call and clock; approval, rejection, and missing-order tests and type checks pass.
 - Last line: "The new endpoint is a public contract; want a review-mode pass in a fresh context?"
 
 Review request: "Review PR #42 for design quality." Response: `## Review findings` with one Major SRP finding, coverage per dimension, verification limits, criterion scores, and **Total score: 9/10**; no fix applied.
