@@ -25,16 +25,16 @@ vi.mock(import("termost"), async (importOriginal) => {
 const originalWorkingDirectory = process.cwd();
 let directory: string;
 
-const actionWorkflow = (version: string, command: string) => {
-	return `steps:\n  - uses: actions/checkout@${version}\n  - run: ${command}\n`;
-};
-
 const actionReference = (version: string) => {
 	return `  - uses: actions/checkout@${version}\n`;
 };
 
+const actionWorkflow = (version: string, command: string) => {
+	return `steps:\n${actionReference(version)}  - run: ${command}\n`;
+};
+
 const actionInBlock = (version: string) => {
-	return `  - run: |\n      - uses: actions/checkout@${version}\n`;
+	return `  - run: |\n    ${actionReference(version)}`;
 };
 
 describe("template", () => {
@@ -107,19 +107,17 @@ describe("template", () => {
 		])(
 			"should retain the newer action version when merging adjacent changes: $local and $template",
 			async ({ expected, local, template }) => {
-				const path = ".github/workflows/ci.yml";
-
-				const changes = await getChanges({
-					base: { [path]: actionWorkflow("v4", "old") },
-					next: { [path]: actionWorkflow(template, "new") },
-					project: { [path]: actionWorkflow(local, "old") },
-				});
+				const changes = await getWorkflowChanges(
+					actionWorkflow("v4", "old"),
+					actionWorkflow(template, "new"),
+					actionWorkflow(local, "old"),
+				);
 
 				expect(changes).toStrictEqual([
 					{
 						content: actionWorkflow(expected, "new"),
 						hasConflict: false,
-						path,
+						path: ".github/workflows/ci.yml",
 						type: "merge",
 					},
 				]);
@@ -127,18 +125,16 @@ describe("template", () => {
 		);
 
 		test("should leave an already newer project action unchanged", async () => {
-			const path = ".github/workflows/ci.yml";
-
-			const changes = await getChanges({
-				base: { [path]: "  - uses: 'actions/checkout@v4' # checkout\n" },
-				next: { [path]: "  - uses: 'actions/checkout@v5' # checkout\n" },
-				project: { [path]: "  - uses: 'actions/checkout@v6' # checkout\n" },
-			});
+			const changes = await getWorkflowChanges(
+				"  - uses: 'actions/checkout@v4' # checkout\n",
+				"  - uses: 'actions/checkout@v5' # checkout\n",
+				"  - uses: 'actions/checkout@v6' # checkout\n",
+			);
 
 			expect(changes).toStrictEqual([]);
 		});
 
-		test.each([
+		test.each<{ description: string; base?: string; next?: string; project: string }>([
 			...[
 				"main",
 				"v4-beta",
@@ -148,15 +144,11 @@ describe("template", () => {
 			].map((version) => {
 				return {
 					description: version,
-					base: actionReference("v4"),
-					next: actionReference("v5"),
 					project: actionReference(version),
 				};
 			}),
 			{
 				description: "different action",
-				base: actionReference("v4"),
-				next: actionReference("v5"),
 				project: "  - uses: other/checkout@v6\n",
 			},
 			{
@@ -171,26 +163,21 @@ describe("template", () => {
 				next: actionInBlock("v5"),
 				project: actionInBlock("v6"),
 			},
-		])("should retain conflicts for $description", async ({ base, next, project }) => {
-			const path = ".github/workflows/ci.yml";
+		])(
+			"should retain conflicts for $description",
+			async ({ base = actionReference("v4"), next = actionReference("v5"), project }) => {
+				const changes = await getWorkflowChanges(base, next, project);
 
-			const changes = await getChanges({
-				base: { [path]: base },
-				next: { [path]: next },
-				project: { [path]: project },
-			});
-
-			expect(changes[0]?.hasConflict).toBe(true);
-		});
+				expect(changes[0]?.hasConflict).toBe(true);
+			},
+		);
 
 		test("should retain conflicts for other overlapping changes", async () => {
-			const path = ".github/workflows/ci.yml";
-
-			const changes = await getChanges({
-				base: { [path]: actionWorkflow("v4", "old") },
-				next: { [path]: actionWorkflow("v5", "template") },
-				project: { [path]: actionWorkflow("v6", "local") },
-			});
+			const changes = await getWorkflowChanges(
+				actionWorkflow("v4", "old"),
+				actionWorkflow("v5", "template"),
+				actionWorkflow("v6", "local"),
+			);
 
 			expect(changes[0]?.hasConflict).toBe(true);
 			expect(changes[0]?.content).toContain("  - uses: actions/checkout@v6\n");
@@ -719,6 +706,16 @@ const getChanges = async (
 	}
 
 	return getTemplateChanges(roots.base, roots.next, { projectName: "lib", repoId: "owner/lib" });
+};
+
+const getWorkflowChanges = async (base: string, next: string, project: string) => {
+	const path = ".github/workflows/ci.yml";
+
+	return getChanges({
+		base: { [path]: base },
+		next: { [path]: next },
+		project: { [path]: project },
+	});
 };
 
 /**

@@ -388,7 +388,7 @@ const getContentChange = async (file: {
 	}
 
 	// Merge a new template file colliding with a local one against an empty base: Git narrows the conflict to the differing lines.
-	const merge = await mergeFile(path, base ?? "", next, currentPath);
+	const merge = await mergeFile(path, base ?? "", current, next);
 
 	// Skip template changes the project already holds.
 	return isMoved || merge.content !== current ? toChange({ ...merge, type: "merge" }) : undefined;
@@ -623,30 +623,27 @@ const readTemplate = async (root: string, model: Partial<TemplateModel>) => {
  *
  * @param path - The project path the merge result is written to (used in conflict markers).
  * @param base - The base template content.
+ * @param current - The project content.
  * @param next - The next template content.
- * @param currentPath - The project file holding local edits, when it differs from `path` (renames).
  * @returns The merged content and whether it holds conflicts.
  */
-const mergeFile = async (path: string, base: string, next: string, currentPath = path) => {
+const mergeFile = async (path: string, base: string, current: string, next: string) => {
 	const directory = await mkdtemp(join(tmpdir(), "stack-merge-"));
 
 	try {
 		const basePath = join(directory, "base");
 		const nextPath = join(directory, "next");
-		let projectPath = resolveFromWorkingDirectory(currentPath);
-		let mergeBase = base;
-		let mergeNext = next;
+		const currentPath = join(directory, "current");
 
-		if (WORKFLOW_PATH_REGEXP.test(path)) {
-			const current = await readFile(projectPath, "utf8");
-			const normalized = normalizeActionVersions(base, current, next);
+		const contents = WORKFLOW_PATH_REGEXP.test(path)
+			? normalizeActionVersions(base, current, next)
+			: { base, current, next };
 
-			({ base: mergeBase, next: mergeNext } = normalized);
-			projectPath = join(directory, "current");
-			await writeFile(projectPath, normalized.current);
-		}
-
-		await Promise.all([writeFile(basePath, mergeBase), writeFile(nextPath, mergeNext)]);
+		await Promise.all([
+			writeFile(basePath, contents.base),
+			writeFile(currentPath, contents.current),
+			writeFile(nextPath, contents.next),
+		]);
 
 		const { error, status, stderr, stdout } = spawnSync(
 			"git",
@@ -659,7 +656,7 @@ const mergeFile = async (path: string, base: string, next: string, currentPath =
 				"base template",
 				"-L",
 				`@adbayb/stack@${VERSION} template`,
-				projectPath,
+				currentPath,
 				basePath,
 				nextPath,
 			],
@@ -704,7 +701,7 @@ const normalizeActionVersions = (base: string, current: string, next: string) =>
 			combinedOrder !== undefined
 		) {
 			const version = combinedOrder >= 0 ? currentAction.version : nextAction.version;
-			const line = `${baseAction.prefix}${version}${baseAction.suffix}`;
+			const line = key.replace("@", `@${version}`);
 
 			baseFile.lines[baseAction.index] = line;
 			currentFile.lines[currentAction.index] = line;
@@ -721,12 +718,7 @@ const normalizeActionVersions = (base: string, current: string, next: string) =>
 
 const getActionVersions = (content: string) => {
 	const lines = content.split("\n");
-
-	const actions = new Map<
-		string,
-		undefined | { index: number; prefix: string; suffix: string; version: string }
-	>();
-
+	const actions = new Map<string, undefined | { index: number; version: string }>();
 	let blockIndent: number | undefined;
 
 	for (const [index, line] of lines.entries()) {
@@ -753,7 +745,7 @@ const getActionVersions = (content: string) => {
 		const { prefix = "", suffix = "", version = "" } = match.groups ?? {};
 		const key = `${prefix}${suffix}`;
 
-		actions.set(key, actions.has(key) ? undefined : { index, prefix, suffix, version });
+		actions.set(key, actions.has(key) ? undefined : { index, version });
 	}
 
 	return { actions, lines };
