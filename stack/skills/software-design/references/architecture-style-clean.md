@@ -107,7 +107,7 @@ Contracts end in `Boundary`. Data crossing a boundary ends in `Data` (use cases)
 
 I/O globals are `fetch`, `document`, `window`, `localStorage`, `navigator`, and similar. The kernel follows the same rows; its only package is the `Result` library, wrapped in `shared/entities/result.ts`.
 
-Same-layer imports are allowed. Runtime calls cross outward only through contracts the inner layer owns: the entity slice owns the gateway boundary, the use case owns its input and output boundaries, the gateway adapter owns the data source boundary.
+Same-layer imports are allowed inside a slice. The reference also lets an entity import a sibling entity contract; here an entity slice imports no other slice (`architecture-modules-and-slices.md`). Runtime calls cross outward only through contracts the inner layer owns: the entity slice owns the gateway boundary, the use case owns its input and output boundaries, the gateway adapter owns the data source boundary.
 
 ## Rules
 

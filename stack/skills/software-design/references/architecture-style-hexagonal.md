@@ -93,16 +93,16 @@ Ports name a purpose in the application's language, never a technology (`HttpPor
 
 ## Dependencies
 
-| Part              | May import                                                                 | Runtime role                                     |
-| ----------------- | -------------------------------------------------------------------------- | ------------------------------------------------ |
-| `domain/`         | Other `domain/` files                                                      | Hold data, validate invariants, name failures    |
-| `ports/driver/`   | `domain/` and other driver ports; expose no entity                         | Declare an operation a driver can call           |
-| `ports/driven/`   | `domain/` and other driven ports                                           | Declare a capability the application needs       |
-| `use-cases/`      | `domain/`, `ports/`, other use cases                                       | Implement one driver port, call driven ports     |
-| Driven adapters   | `hexagon/index.ts`, their own folder and technology                        | Implement a driven port, translate external data |
-| Driver adapters   | `hexagon/index.ts` (driver port types, domain errors), own folder, UI code | Drive the application, format output             |
-| Module `index.ts` | `hexagon/index.ts`, `adapters/`                                            | Expose use cases, adapters, and views            |
-| `hosts/`          | Module entry points                                                        | Compose and run                                  |
+| Part              | May import                                                                                     | Runtime role                                     |
+| ----------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `domain/`         | Other `domain/` files                                                                          | Hold data, validate invariants, name failures    |
+| `ports/driver/`   | `domain/` and other driver ports; expose no entity                                             | Declare an operation a driver can call           |
+| `ports/driven/`   | `domain/` and other driven ports                                                               | Declare a capability the application needs       |
+| `use-cases/`      | `domain/`, `ports/`, other use cases                                                           | Implement one driver port, call driven ports     |
+| Driven adapters   | `hexagon/index.ts`, their own folder and technology                                            | Implement a driven port, translate external data |
+| Driver adapters   | `hexagon/index.ts` (driver port types, domain errors), own folder, UI code                     | Drive the application, format output             |
+| Module `index.ts` | `hexagon/index.ts`, `adapters/`                                                                | Expose use cases, adapters, and views            |
+| `hosts/`          | Module or slice entry points; with one flattened hexagon, `hexagon/index.ts` and adapter files | Compose and run                                  |
 
 The hexagon also reads no global that performs I/O or varies between runs: `fetch`, `document`, `localStorage`, `process`, `crypto`.
 
@@ -230,7 +230,7 @@ Encode the dependency table in tooling, on top of the module and slice rules of 
 
 **Architecture test** (`src/architecture.test.ts`): it parses production files, collects imports, re-exports, type-only imports, literal dynamic imports, and side-effect imports, and asserts:
 
-1. A host imports only its own files and module entry points.
+1. A host imports only its own files and module entry points. With one flattened hexagon, it imports `hexagon/index.ts` and adapter files instead.
 2. A module entry point imports only `hexagon/index.ts` and its adapters.
 3. An adapter imports only `hexagon/index.ts` and its own folder: no other adapter, no hexagon internals, no module entry point.
 4. `domain/` imports `domain/`; each port side imports `domain/` and itself; `use-cases/` imports `domain/`, `ports/`, and itself.
@@ -242,7 +242,7 @@ Prove each rule with a forbidden and an allowed sample; otherwise a rule that ma
 
 **Lint:** `no-restricted-globals` on `**/hexagon/**` rejects I/O and nondeterministic globals. `Date` and `Math.random` need a review or an extra rule.
 
-For a flattened project or a single hexagonal slice, change the path patterns; the rules stay the same. The checks cover paths, not behavior.
+For a flattened project or a single hexagonal slice, change the path patterns in both checks: a lint glob that matches nothing stops applying silently. Only the host rule differs, as stated in rule 1. The checks cover paths, not behavior.
 
 ## Example
 

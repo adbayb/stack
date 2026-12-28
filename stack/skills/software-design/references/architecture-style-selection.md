@@ -19,7 +19,7 @@ Modules and slices organize code; inner styles protect rules from technology. Th
 | Hexagonal   | One slice      | `<unit>/<slice>/{hexagon,adapters}/`; neighbors stay flat  | `architecture-style-hexagonal.md` |
 | Clean       | A whole module | `<unit>/<slice>/{entities,use-cases,adapters,frameworks}/` | `architecture-style-clean.md`     |
 
-Mixed styles are normal: a flat `catalog` module can sit next to a hexagonal `pricing` module. The host sees only entry points, so a style change stays inside its unit.
+Mixed styles are normal: a flat `catalog` module can sit next to a hexagonal `pricing` module. The host sees only entry points, so a style change stays inside its unit. The one exception is a flattened hexagonal module, whose host also imports the adapter files.
 
 ## Choose the inner style
 

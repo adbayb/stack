@@ -20,6 +20,12 @@ The default inner style: a slice is one folder of plain files, without layers or
 │   ├── cancel-order-handler.ts      # HTTP translation, mounted by hosts/http
 │   ├── cancel-order.test.ts
 │   └── index.ts
+├── refund-order/                    # functional core: one hard decision
+│   ├── decide-refund.ts             # the decision, pure
+│   ├── refund-order.ts              # loads, decides, stores
+│   ├── decide-refund.test.ts
+│   ├── refund-order.test.ts
+│   └── index.ts
 ├── request-leave/                   # MVVM: hard view state
 │   ├── request-leave.ts             # model: behavior and rules
 │   ├── request-leave-view-model.ts  # view state and transitions, pure
@@ -37,14 +43,16 @@ A slice holds only the files its capability needs.
 
 ## Naming
 
-| Element   | Form                                | Example                                   |
-| --------- | ----------------------------------- | ----------------------------------------- |
-| Behavior  | slice name, as file and function    | `toggle-bookmark.ts`, `toggleBookmark`    |
-| Input     | function name + `Input`             | `ToggleBookmarkInput`                     |
-| View      | slice name + `View`, or its UI role | `GetProductsView`, `ToggleBookmarkButton` |
-| Handler   | slice name + `Handler`              | `cancelOrderHandler`                      |
-| Viewmodel | slice name + `-view-model`          | `request-leave-view-model.ts`             |
-| Store     | `create<Entity>Store`               | `createBookmarkStore`                     |
+| Element        | Form                                     | Example                                   |
+| -------------- | ---------------------------------------- | ----------------------------------------- |
+| Behavior       | slice name, as file and function         | `toggle-bookmark.ts`, `toggleBookmark`    |
+| Input          | function name + `Input`                  | `ToggleBookmarkInput`                     |
+| View           | slice name + `View`, or its UI role      | `GetProductsView`, `ToggleBookmarkButton` |
+| Handler        | slice name + `Handler`                   | `cancelOrderHandler`                      |
+| Decision       | `decide-<noun>.ts`, as file and function | `decide-refund.ts`, `decideRefund`        |
+| Viewmodel      | slice name + `-view-model`               | `request-leave-view-model.ts`             |
+| Viewmodel hook | `use-<slice>.ts`, `use<Slice>`           | `use-request-leave.ts`, `useRequestLeave` |
+| Store          | `create<Entity>Store`                    | `createBookmarkStore`                     |
 
 ## Rules
 
@@ -86,7 +94,7 @@ export type CancelOrderInput = Readonly<{ orderId: string }>;
 export const cancelOrder = async (input: CancelOrderInput, database: Database): Promise<void> => {
 	// Both writes succeed or fail together, and the row lock blocks a concurrent shipment.
 	await database.transaction(async (transaction) => {
-		const order = await transaction.findOrderForUpdate(input.orderId);
+		const order = await transaction.getOrderForUpdate(input.orderId);
 
 		if (!order) {
 			throw new Error(`Order ${input.orderId} does not exist`);
@@ -96,7 +104,7 @@ export const cancelOrder = async (input: CancelOrderInput, database: Database): 
 			throw new Error("Only a pending order can be cancelled");
 		}
 
-		await transaction.updateOrderStatus(order.id, "cancelled");
+		await transaction.updateOrder(order.id, { status: "cancelled" });
 		await transaction.releaseStock(order.items);
 	});
 };
@@ -231,10 +239,10 @@ export const decideRefund = (order: RefundableOrder, now: Date): RefundDecision 
 
 // refund-order/refund-order.ts: load, decide, store
 export const refundOrder = async ({ orderId, now }: RefundOrderInput, orders: Orders) => {
-	const decision = decideRefund(await orders.find(orderId), now);
+	const decision = decideRefund(await orders.get(orderId), now);
 
 	if (decision.type === "approved") {
-		await orders.saveRefund(orderId, decision.amount);
+		await orders.createRefund(orderId, decision.amount);
 	}
 
 	return decision;
@@ -272,7 +280,7 @@ const assertPending = ({ id, status }: Order) => {
 };
 
 // cancel-order/cancel-order.ts: the body of the database transaction
-const order = await transaction.findOrderForUpdate(input.orderId);
+const order = await transaction.getOrderForUpdate(input.orderId);
 
 if (!order) {
 	throw new Error(`Order ${input.orderId} does not exist`);
@@ -280,7 +288,7 @@ if (!order) {
 
 const cancelled = cancel(order);
 
-await transaction.updateOrderStatus(cancelled.id, cancelled.status);
+await transaction.updateOrder(cancelled.id, { status: cancelled.status });
 await transaction.releaseStock(cancelled.items);
 ```
 
@@ -298,25 +306,28 @@ Data flows through small steps, each reading the output of the previous one (htt
 ```ts
 // import-products/import-products.ts
 type ProductRow = Readonly<{ price: number; sku: string }>;
-type SaveProducts = (rows: readonly ProductRow[]) => Promise<void>;
+type UpsertProducts = (rows: readonly ProductRow[]) => Promise<void>;
 
 const BATCH_SIZE = 500;
 
-/** `saveProducts` must upsert by `sku`: a failed import is run again from the start. */
-export const importProducts = async (lines: AsyncIterable<string>, saveProducts: SaveProducts) => {
+/** `upsertProducts` must upsert by `sku`: a failed import is run again from the start. */
+export const importProducts = async (
+	lines: AsyncIterable<string>,
+	upsertProducts: UpsertProducts,
+) => {
 	const rejectedLines: string[] = [];
-	let savedCount = 0;
+	let importedCount = 0;
 
 	const rows = parseRows(lines, (line) => {
 		rejectedLines.push(line);
 	});
 
 	for await (const batch of toBatches(rows, BATCH_SIZE)) {
-		await saveProducts(batch);
-		savedCount += batch.length;
+		await upsertProducts(batch);
+		importedCount += batch.length;
 	}
 
-	return { rejectedLines, savedCount };
+	return { rejectedLines, importedCount };
 };
 
 async function* parseRows(lines: AsyncIterable<string>, onRejected: (line: string) => void) {
@@ -362,16 +373,16 @@ The reference repository has no MVVM slice; these rules are this skill's own.
 ```ts
 // request-leave/request-leave.ts: model
 export type RequestLeaveInput = Readonly<{ startDate: string; endDate: string }>;
-export type SaveLeave = (input: RequestLeaveInput) => Promise<void>;
+export type CreateLeave = (input: RequestLeaveInput) => Promise<void>;
 
-export const requestLeave = async (input: RequestLeaveInput, saveLeave: SaveLeave) => {
+export const requestLeave = async (input: RequestLeaveInput, createLeave: CreateLeave) => {
 	const problem = findLeaveProblem(input);
 
 	if (problem) {
 		throw new Error(`Invalid leave request: ${problem}`);
 	}
 
-	await saveLeave(input);
+	await createLeave(input);
 };
 
 export const findLeaveProblem = ({ startDate, endDate }: RequestLeaveInput) => {
@@ -448,14 +459,14 @@ export const toRequestLeaveViewModel = ({ draft, history, status }: RequestLeave
 };
 
 // request-leave/use-request-leave.ts: binding, the only file that knows React and the I/O callback
-export const useRequestLeave = (saveLeave: SaveLeave) => {
+export const useRequestLeave = (createLeave: CreateLeave) => {
 	const [state, dispatch] = useReducer(reduceRequestLeave, initialRequestLeaveState);
 
 	const submit = async () => {
 		dispatch({ type: "submitted" });
 
 		try {
-			await requestLeave(state.draft, saveLeave);
+			await requestLeave(state.draft, createLeave);
 			dispatch({ status: "saved", type: "settled" });
 		} catch {
 			dispatch({ status: "failed", type: "settled" });
@@ -467,9 +478,9 @@ export const useRequestLeave = (saveLeave: SaveLeave) => {
 ```
 
 ```tsx
-// request-leave/request-leave-view.tsx: the host passes saveLeave
-export const RequestLeaveView = ({ saveLeave }: { readonly saveLeave: SaveLeave }) => {
-	const { dispatch, submit, viewModel } = useRequestLeave(saveLeave);
+// request-leave/request-leave-view.tsx: the host passes createLeave
+export const RequestLeaveView = ({ createLeave }: { readonly createLeave: CreateLeave }) => {
+	const { dispatch, submit, viewModel } = useRequestLeave(createLeave);
 
 	return (
 		<form

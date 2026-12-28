@@ -140,7 +140,7 @@ A folder alone is only a convention. Encode these rules in lint, package tooling
 
 1. A module imports no other module.
 2. A feature slice imports only the entity slices of its module, through their entry point; an entity slice imports no slice.
-3. A host imports only entry points of modules, or of slices in a flattened project.
+3. A host imports only entry points: of modules, or of slices in a flattened project. A flattened hexagonal module has no entry point of its own, so its host imports `hexagon/index.ts` and the adapter files.
 4. Nothing imports `hosts/`.
 
 The vertical slice repository uses `no-restricted-imports` with one override per zone and a registry of entity slices, because a path pattern cannot tell a feature slice from an entity slice:
