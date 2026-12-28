@@ -25,6 +25,18 @@ vi.mock(import("termost"), async (importOriginal) => {
 const originalWorkingDirectory = process.cwd();
 let directory: string;
 
+const actionWorkflow = (version: string, command: string) => {
+	return `steps:\n  - uses: actions/checkout@${version}\n  - run: ${command}\n`;
+};
+
+const repeatedActions = (version: string) => {
+	return `  - uses: actions/checkout@${version}\n  - uses: actions/checkout@${version}\n`;
+};
+
+const actionInBlock = (version: string) => {
+	return `  - run: |\n      - uses: actions/checkout@${version}\n`;
+};
+
 describe("template", () => {
 	beforeEach(async () => {
 		directory = await mkdtemp(join(tmpdir(), "stack-template-"));
@@ -86,6 +98,111 @@ describe("template", () => {
 
 			expect(change?.hasConflict).toBe(true);
 			expect(change?.content).toMatch(/^<{7} turbo\.json\nc\n={7}\nb\n>{7} /u);
+		});
+
+		test.each([
+			{ expected: "v5", local: "v5", template: "v4" },
+			{ expected: "v6", local: "v5", template: "v6" },
+			{ expected: "v4.10.0", local: "v4.10.0", template: "v4.9.0" },
+		])(
+			"should retain the newer action version when merging adjacent changes: $local and $template",
+			async ({ expected, local, template }) => {
+				const path = ".github/workflows/ci.yml";
+
+				const changes = await getChanges({
+					base: { [path]: actionWorkflow("v4", "old") },
+					next: { [path]: actionWorkflow(template, "new") },
+					project: { [path]: actionWorkflow(local, "old") },
+				});
+
+				expect(changes).toStrictEqual([
+					{
+						content: actionWorkflow(expected, "new"),
+						hasConflict: false,
+						path,
+						type: "merge",
+					},
+				]);
+			},
+		);
+
+		test("should leave an already newer project action unchanged", async () => {
+			const path = ".github/workflows/ci.yml";
+
+			const changes = await getChanges({
+				base: { [path]: "  - uses: 'actions/checkout@v4' # checkout\n" },
+				next: { [path]: "  - uses: 'actions/checkout@v5' # checkout\n" },
+				project: { [path]: "  - uses: 'actions/checkout@v6' # checkout\n" },
+			});
+
+			expect(changes).toStrictEqual([]);
+		});
+
+		test.each([
+			"main",
+			"v4-beta",
+			"0123456789abcdef",
+			"1234567890123456789012345678901234567890",
+			"v3",
+		])("should keep conflicts for action refs that cannot be ordered: %s", async (local) => {
+			const path = ".github/workflows/ci.yml";
+
+			const changes = await getChanges({
+				base: { [path]: "  - uses: actions/checkout@v4\n" },
+				next: { [path]: "  - uses: actions/checkout@v5\n" },
+				project: { [path]: `  - uses: actions/checkout@${local}\n` },
+			});
+
+			expect(changes[0]?.hasConflict).toBe(true);
+		});
+
+		test("should keep conflicts when the action itself changes", async () => {
+			const path = ".github/workflows/ci.yml";
+
+			const changes = await getChanges({
+				base: { [path]: "  - uses: actions/checkout@v4\n" },
+				next: { [path]: "  - uses: actions/checkout@v5\n" },
+				project: { [path]: "  - uses: other/checkout@v6\n" },
+			});
+
+			expect(changes[0]?.hasConflict).toBe(true);
+		});
+
+		test("should not resolve ambiguous repeated actions", async () => {
+			const path = ".github/workflows/ci.yml";
+
+			const changes = await getChanges({
+				base: { [path]: repeatedActions("v4") },
+				next: { [path]: repeatedActions("v5") },
+				project: { [path]: repeatedActions("v6") },
+			});
+
+			expect(changes[0]?.hasConflict).toBe(true);
+		});
+
+		test("should not treat text in a YAML block scalar as an action", async () => {
+			const path = ".github/workflows/ci.yml";
+
+			const changes = await getChanges({
+				base: { [path]: actionInBlock("v4") },
+				next: { [path]: actionInBlock("v5") },
+				project: { [path]: actionInBlock("v6") },
+			});
+
+			expect(changes[0]?.hasConflict).toBe(true);
+		});
+
+		test("should retain conflicts for other overlapping changes", async () => {
+			const path = ".github/workflows/ci.yml";
+
+			const changes = await getChanges({
+				base: { [path]: actionWorkflow("v4", "old") },
+				next: { [path]: actionWorkflow("v5", "template") },
+				project: { [path]: actionWorkflow("v6", "local") },
+			});
+
+			expect(changes[0]?.hasConflict).toBe(true);
+			expect(changes[0]?.content).toContain("  - uses: actions/checkout@v6\n");
 		});
 
 		test("should narrow the conflict of a new template file colliding with a local one", async () => {
