@@ -29,8 +29,8 @@ const actionWorkflow = (version: string, command: string) => {
 	return `steps:\n  - uses: actions/checkout@${version}\n  - run: ${command}\n`;
 };
 
-const repeatedActions = (version: string) => {
-	return `  - uses: actions/checkout@${version}\n  - uses: actions/checkout@${version}\n`;
+const actionReference = (version: string) => {
+	return `  - uses: actions/checkout@${version}\n`;
 };
 
 const actionInBlock = (version: string) => {
@@ -139,54 +139,45 @@ describe("template", () => {
 		});
 
 		test.each([
-			"main",
-			"v4-beta",
-			"0123456789abcdef",
-			"1234567890123456789012345678901234567890",
-			"v3",
-		])("should keep conflicts for action refs that cannot be ordered: %s", async (local) => {
+			...[
+				"main",
+				"v4-beta",
+				"0123456789abcdef",
+				"1234567890123456789012345678901234567890",
+				"v3",
+			].map((version) => {
+				return {
+					description: version,
+					base: actionReference("v4"),
+					next: actionReference("v5"),
+					project: actionReference(version),
+				};
+			}),
+			{
+				description: "different action",
+				base: actionReference("v4"),
+				next: actionReference("v5"),
+				project: "  - uses: other/checkout@v6\n",
+			},
+			{
+				description: "repeated actions",
+				base: actionReference("v4").repeat(2),
+				next: actionReference("v5").repeat(2),
+				project: actionReference("v6").repeat(2),
+			},
+			{
+				description: "YAML block scalar",
+				base: actionInBlock("v4"),
+				next: actionInBlock("v5"),
+				project: actionInBlock("v6"),
+			},
+		])("should retain conflicts for $description", async ({ base, next, project }) => {
 			const path = ".github/workflows/ci.yml";
 
 			const changes = await getChanges({
-				base: { [path]: "  - uses: actions/checkout@v4\n" },
-				next: { [path]: "  - uses: actions/checkout@v5\n" },
-				project: { [path]: `  - uses: actions/checkout@${local}\n` },
-			});
-
-			expect(changes[0]?.hasConflict).toBe(true);
-		});
-
-		test("should keep conflicts when the action itself changes", async () => {
-			const path = ".github/workflows/ci.yml";
-
-			const changes = await getChanges({
-				base: { [path]: "  - uses: actions/checkout@v4\n" },
-				next: { [path]: "  - uses: actions/checkout@v5\n" },
-				project: { [path]: "  - uses: other/checkout@v6\n" },
-			});
-
-			expect(changes[0]?.hasConflict).toBe(true);
-		});
-
-		test("should not resolve ambiguous repeated actions", async () => {
-			const path = ".github/workflows/ci.yml";
-
-			const changes = await getChanges({
-				base: { [path]: repeatedActions("v4") },
-				next: { [path]: repeatedActions("v5") },
-				project: { [path]: repeatedActions("v6") },
-			});
-
-			expect(changes[0]?.hasConflict).toBe(true);
-		});
-
-		test("should not treat text in a YAML block scalar as an action", async () => {
-			const path = ".github/workflows/ci.yml";
-
-			const changes = await getChanges({
-				base: { [path]: actionInBlock("v4") },
-				next: { [path]: actionInBlock("v5") },
-				project: { [path]: actionInBlock("v6") },
+				base: { [path]: base },
+				next: { [path]: next },
+				project: { [path]: project },
 			});
 
 			expect(changes[0]?.hasConflict).toBe(true);

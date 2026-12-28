@@ -77,7 +77,7 @@ const PUBLISHED_SUFFIX_REGEXP = /\.tmpl$/u;
 const LICENSE_YEAR_REGEXP = /^Copyright \(c\) (?<year>\d{4})/mu;
 
 const ACTION_VERSION_REGEXP =
-	/^(?<prefix>[ \t]*(?:-[ \t]+)?uses:[ \t]*["']?[\w.-]+\/[\w./-]+@)(?<version>v\d+(?:\.\d+){0,2}|\d+\.\d+(?:\.\d+)?)(?<suffix>["']?[ \t]*(?:#[^\r\n]*)?\r?)$/gmu;
+	/^(?<prefix>[ \t]*(?:-[ \t]+)?uses:[ \t]*["']?[\w.-]+\/[\w./-]+@)(?<version>v\d+(?:\.\d+){0,2}|\d+\.\d+(?:\.\d+)?)(?<suffix>["']?[ \t]*(?:#[^\r\n]*)?\r?)$/u;
 
 const WORKFLOW_PATH_REGEXP = /^\.github\/workflows\/[^/]+\.ya?ml$/u;
 const INDENT_REGEXP = /^[ \t]*/u;
@@ -681,26 +681,21 @@ const mergeFile = async (path: string, base: string, next: string, currentPath =
 
 // Align unambiguous action bumps before merging so adjacent edits do not conflict.
 const normalizeActionVersions = (base: string, current: string, next: string) => {
-	const baseVersions = getActionVersions(base);
-	const currentVersions = getActionVersions(current);
-	const nextVersions = getActionVersions(next);
-	const resolved = new Map<string, string>();
+	const baseFile = getActionVersions(base);
+	const currentFile = getActionVersions(current);
+	const nextFile = getActionVersions(next);
 
-	for (const [key, baseVersion] of baseVersions) {
-		const currentVersion = currentVersions.get(key);
-		const nextVersion = nextVersions.get(key);
+	for (const [key, baseAction] of baseFile.actions) {
+		const currentAction = currentFile.actions.get(key);
+		const nextAction = nextFile.actions.get(key);
 
-		if (
-			baseVersion === undefined ||
-			currentVersion === undefined ||
-			nextVersion === undefined
-		) {
+		if (baseAction === undefined || currentAction === undefined || nextAction === undefined) {
 			continue;
 		}
 
-		const localOrder = compareActionVersions(currentVersion, baseVersion);
-		const templateOrder = compareActionVersions(nextVersion, baseVersion);
-		const combinedOrder = compareActionVersions(currentVersion, nextVersion);
+		const localOrder = compareActionVersions(currentAction.version, baseAction.version);
+		const templateOrder = compareActionVersions(nextAction.version, baseAction.version);
+		const combinedOrder = compareActionVersions(currentAction.version, nextAction.version);
 
 		if (
 			localOrder === 1 &&
@@ -708,64 +703,60 @@ const normalizeActionVersions = (base: string, current: string, next: string) =>
 			templateOrder >= 0 &&
 			combinedOrder !== undefined
 		) {
-			resolved.set(key, combinedOrder >= 0 ? currentVersion : nextVersion);
+			const version = combinedOrder >= 0 ? currentAction.version : nextAction.version;
+			const line = `${baseAction.prefix}${version}${baseAction.suffix}`;
+
+			baseFile.lines[baseAction.index] = line;
+			currentFile.lines[currentAction.index] = line;
+			nextFile.lines[nextAction.index] = line;
 		}
 	}
 
-	const normalize = (content: string) => {
-		return mapActionVersions(content, (prefix, version, suffix) => {
-			return resolved.get(JSON.stringify([prefix, suffix])) ?? version;
-		});
+	return {
+		base: baseFile.lines.join("\n"),
+		current: currentFile.lines.join("\n"),
+		next: nextFile.lines.join("\n"),
 	};
-
-	return { base: normalize(base), current: normalize(current), next: normalize(next) };
 };
 
 const getActionVersions = (content: string) => {
-	const versions = new Map<string, string | undefined>();
+	const lines = content.split("\n");
 
-	mapActionVersions(content, (prefix, version, suffix) => {
-		const key = JSON.stringify([prefix, suffix]);
+	const actions = new Map<
+		string,
+		undefined | { index: number; prefix: string; suffix: string; version: string }
+	>();
 
-		versions.set(key, versions.has(key) ? undefined : version);
-
-		return version;
-	});
-
-	return versions;
-};
-
-const mapActionVersions = (
-	content: string,
-	map: (prefix: string, version: string, suffix: string) => string,
-) => {
 	let blockIndent: number | undefined;
 
-	return content
-		.split("\n")
-		.map((line) => {
-			const indent = INDENT_REGEXP.exec(line)?.[0].length ?? 0;
+	for (const [index, line] of lines.entries()) {
+		const indent = INDENT_REGEXP.exec(line)?.[0].length ?? 0;
 
-			if (blockIndent !== undefined) {
-				if (line.trim() === "" || indent > blockIndent) {
-					return line;
-				}
-
-				blockIndent = undefined;
+		if (blockIndent !== undefined) {
+			if (line.trim() === "" || indent > blockIndent) {
+				continue;
 			}
 
-			if (BLOCK_SCALAR_REGEXP.test(line)) {
-				blockIndent = indent;
-			}
+			blockIndent = undefined;
+		}
 
-			return line.replaceAll(
-				ACTION_VERSION_REGEXP,
-				(_match, prefix: string, version: string, suffix: string) => {
-					return `${prefix}${map(prefix, version, suffix)}${suffix}`;
-				},
-			);
-		})
-		.join("\n");
+		if (BLOCK_SCALAR_REGEXP.test(line)) {
+			blockIndent = indent;
+		}
+
+		const match = ACTION_VERSION_REGEXP.exec(line);
+
+		if (match === null) {
+			continue;
+		}
+
+		const { prefix = "", suffix = "", version = "" } = match.groups ?? {};
+		const key = `${prefix}${suffix}`;
+
+		actions.set(key, actions.has(key) ? undefined : { index, prefix, suffix, version });
+	}
+
+	return { actions, lines };
 };
 
 const compareActionVersions = (versionA: string, versionB: string) => {
