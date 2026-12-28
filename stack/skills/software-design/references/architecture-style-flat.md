@@ -1,8 +1,8 @@
-# Flat Slices
+# Architecture Style: Flat
 
-The default inner style: a slice is one folder of plain files, without layers or ports. It follows the reference implementation at https://github.com/adbayb/vertical-slice-architecture (a TypeScript and React catalog: browse products, toggle bookmarks, list bookmarks). Names and files below are TypeScript; apply the target language's conventions (`language-conventions.md`). This reference is exempt from the line budget: keep it exhaustive.
+The default inner style: a slice is one folder of plain files, without layers or ports. It follows the reference implementation at https://github.com/adbayb/vertical-slice-architecture (a TypeScript and React catalog: browse products, toggle bookmarks, list bookmarks). Names and files below are TypeScript; apply the target language's conventions (`code-language-conventions.md`). This reference is exempt from the line budget: keep it exhaustive.
 
-`vertical-slice.md` owns where slices live and how they interact, with or without modules. This file owns what a flat slice contains and which pattern it uses.
+`architecture-modules-and-slices.md` owns where slices live and how they interact, with or without modules. This file owns what a flat slice contains and which pattern it uses.
 
 ## Structure
 
@@ -35,6 +35,8 @@ The default inner style: a slice is one folder of plain files, without layers or
 
 A slice holds only the files its capability needs.
 
+## Naming
+
 | Element   | Form                                | Example                                   |
 | --------- | ----------------------------------- | ----------------------------------------- |
 | Behavior  | slice name, as file and function    | `toggle-bookmark.ts`, `toggleBookmark`    |
@@ -44,20 +46,6 @@ A slice holds only the files its capability needs.
 | Viewmodel | slice name + `-view-model`          | `request-leave-view-model.ts`             |
 | Store     | `create<Entity>Store`               | `createBookmarkStore`                     |
 
-## Choose the pattern
-
-Ask what is hard in the slice. The first four patterns organize behavior; MVVM organizes UI state and combines with any of them.
-
-| What is hard                               | Pattern            | Typical slices                                                         | Move on when                                                          |
-| ------------------------------------------ | ------------------ | ---------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Nothing, or the order of the steps         | Transaction script | CRUD, endpoints, jobs, commands, queries                               | One step becomes a hard decision: functional core                     |
-| One decision with many cases               | Functional core    | Refund amount, eligibility, shipping cost                              | Other operations need the same rule: domain model                     |
-| Rules that several operations must respect | Domain model       | Order lifecycle, booking conflicts, quotas                             | Rules also need isolation from I/O or several drivers: `hexagonal.md` |
-| Volume, or a chain of transformations      | Pipeline           | File imports, exports, synchronizations                                | Steps need their own scaling or restart: a queue or job tool          |
-| View state                                 | MVVM               | Multi-step or cross-field forms, drafts, undo, editors, bulk selection | The complexity turns out to be business rules: domain model           |
-
-A project mixes them freely: each slice takes the pattern it needs. A view with a few `useState` calls, a filter, or an open drawer needs no MVVM.
-
 ## Rules
 
 - Prefer pure functions for queries and rules: explicit input, returned output, no mutation of the input. Keep I/O at the slice edge and pass it as a parameter when a test needs to replace it.
@@ -65,6 +53,20 @@ A project mixes them freely: each slice takes the pattern it needs. A view with 
 - Add no repository, service, port, adapter, event bus, or dependency injection layer: without a replaceable provider or a second driver they are indirection only. When one is really needed, the slice has outgrown the flat style.
 - State used by one slice stays in it. State used by several feature slices lives in the store of their entity slice; the host creates the store and passes it in.
 - The view renders and forwards; it contains no rule. The handler translates the transport (request, status code) and calls the behavior.
+
+## Choose the pattern
+
+Ask what is hard in the slice. The first four patterns organize behavior; MVVM organizes UI state and combines with any of them.
+
+| What is hard                               | Pattern            | Typical slices                                                         | Move on when                                                                             |
+| ------------------------------------------ | ------------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Nothing, or the order of the steps         | Transaction script | CRUD, endpoints, jobs, commands, queries                               | One step becomes a hard decision: functional core                                        |
+| One decision with many cases               | Functional core    | Refund amount, eligibility, shipping cost                              | Other operations need the same rule: domain model                                        |
+| Rules that several operations must respect | Domain model       | Order lifecycle, booking conflicts, quotas                             | Rules also need isolation from I/O or several drivers: `architecture-style-hexagonal.md` |
+| Volume, or a chain of transformations      | Pipeline           | File imports, exports, synchronizations                                | Steps need their own scaling or restart: a queue or job tool                             |
+| View state                                 | MVVM               | Multi-step or cross-field forms, drafts, undo, editors, bulk selection | The complexity turns out to be business rules: domain model                              |
+
+A project mixes them freely: each slice takes the pattern it needs. A view with a few `useState` calls, a filter, or an open drawer needs no MVVM.
 
 ## Transaction script
 
@@ -355,7 +357,7 @@ The reference repository has no MVVM slice; these rules are this skill's own.
 - **Viewmodel:** the view state, its transitions, and the values the view displays. It is pure: data access arrives as a parameter of the binding, and rules come from the model. Test it without rendering.
 - **View:** renders the viewmodel and forwards user actions. No decisions.
 - In React, a pure reducer, a function deriving the displayed values, and a thin hook are enough: no observable library or base class.
-- It also fits the web adapters that drive a hexagon (`hexagonal.md`). In Clean, the presenter already produces a view model: do not add a second one for output formatting.
+- It also fits the web adapters that drive a hexagon (`architecture-style-hexagonal.md`). In Clean, the presenter already produces a view model: do not add a second one for output formatting.
 
 ```ts
 // request-leave/request-leave.ts: model
@@ -513,25 +515,25 @@ test("should restore the previous draft on undo", () => {
 
 These come up often but need no pattern of their own in a flat slice:
 
-| Pattern                 | Use instead                                                                                                                             |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| MVC                     | The handler or view with its behavior already splits these roles; keep a framework's own MVC conventions                                |
-| MVP                     | MVVM in a flat slice; Clean has presenters                                                                                              |
-| Active Record           | Follow the framework when it is built on it, with rules shared by operations on the record; do not add it otherwise                     |
-| State machine           | A union of statuses with guarded transitions, in the domain model or the viewmodel; a library only when nested or parallel states exist |
-| CQRS                    | Queries and commands are already separate slices; a separate read model needs a measured problem                                        |
-| Saga or workflow engine | Idempotency and recovery rules of `cohesion-coupling.md` and `api-surface.md`; an engine only when steps must survive restarts          |
+| Pattern                 | Use instead                                                                                                                                  |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| MVC                     | The handler or view with its behavior already splits these roles; keep a framework's own MVC conventions                                     |
+| MVP                     | MVVM in a flat slice; Clean has presenters                                                                                                   |
+| Active Record           | Follow the framework when it is built on it, with rules shared by operations on the record; do not add it otherwise                          |
+| State machine           | A union of statuses with guarded transitions, in the domain model or the viewmodel; a library only when nested or parallel states exist      |
+| CQRS                    | Queries and commands are already separate slices; a separate read model needs a measured problem                                             |
+| Saga or workflow engine | Idempotency and recovery rules of `design-cohesion-coupling.md` and `design-api-surface.md`; an engine only when steps must survive restarts |
 
-## Growing a flat slice
+## Grow
 
 Change only the slice that hurts; its neighbors and the host keep using the same `index.ts`.
 
-| Signal inside the slice                                    | Change                                                                              |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| One procedure is long but has one flow                     | Extract private helper functions in the same folder                                 |
-| One decision hides the flow of the procedure               | Functional core in the same slice                                                   |
-| Input volume or transformations dominate                   | Pipeline                                                                            |
-| The same rule recurs across operations                     | Domain model in the entity slice                                                    |
-| View state is the hard part                                | MVVM                                                                                |
-| I/O must be replaceable, or several drivers call the rules | Put a hexagon inside the slice, or the module when slices share it (`hexagonal.md`) |
-| At least two Clean signals are present                     | Apply `clean-architecture.md` to the module                                         |
+| Signal inside the slice                                    | Change                                                                                                 |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| One procedure is long but has one flow                     | Extract private helper functions in the same folder                                                    |
+| One decision hides the flow of the procedure               | Functional core in the same slice                                                                      |
+| Input volume or transformations dominate                   | Pipeline                                                                                               |
+| The same rule recurs across operations                     | Domain model in the entity slice                                                                       |
+| View state is the hard part                                | MVVM                                                                                                   |
+| I/O must be replaceable, or several drivers call the rules | Put a hexagon inside the slice, or the module when slices share it (`architecture-style-hexagonal.md`) |
+| At least two Clean signals are present                     | Apply `architecture-style-clean.md` to the module                                                      |

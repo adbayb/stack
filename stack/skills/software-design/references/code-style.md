@@ -1,11 +1,11 @@
-# Clean Code + Naming
+# Code: Style and Naming
 
 ## Laws that shape code
 
 - **KISS:** simplest design that meets the requirement. Delete cleverness.
-- **YAGNI / Hyrum's Law:** apply the public-surface gate in `api-surface.md`.
-- **DRY:** one authoritative representation per piece of knowledge. Deduplicate rules, not coincidental text; use `cohesion-coupling.md` for extraction thresholds.
-- **Law of Demeter:** use the collaborator rules in `cohesion-coupling.md`.
+- **YAGNI / Hyrum's Law:** apply the public-surface gate in `design-api-surface.md`.
+- **DRY:** one authoritative representation per piece of knowledge. Deduplicate rules, not coincidental text; use `design-cohesion-coupling.md` for extraction thresholds.
+- **Law of Demeter:** use the collaborator rules in `design-cohesion-coupling.md`.
 - **POLA:** behave as a reasonable reader expects.
 - **Boy Scout Rule / Broken Windows:** leave code cleaner than found; repair small decay immediately.
 - **Gall's Law:** working complex systems evolve from working simple ones. Ship simple, iterate.
@@ -18,7 +18,7 @@
 - Names reveal intent: `refundOverdueOrders(clock, repo)` beats `process(data, 1)`. No abbreviations, no `tmp`/`data2`, no misleading names (`getAll` that is actually a map).
 - Functions are small, single-level, single-purpose. Prefer guard clauses and shallow nesting; deeper nesting is a signal to check for mixed responsibilities or hard-to-follow control flow. For new or substantially edited functions approaching 20 lines, check whether extraction improves cohesion and readability; line count alone is not a reason to add indirection. Leave unrelated existing functions for a scoped refactor.
 - Use the language's idiomatic mechanism to sequence asynchronous work; use `async`/`await` where supported. Generators instead provide lazy iteration; use one when incremental production is needed and it makes the flow clearer than a direct loop or platform stream, not just to express ordinary async control flow.
-- Use `api-surface.md` for command/query separation. No output args. Name literals that encode domain policy or recur with the same meaning; leave self-explanatory structural literals inline.
+- Use `design-api-surface.md` for command/query separation. No output args. Name literals that encode domain policy or recur with the same meaning; leave self-explanatory structural literals inline.
 - Match the surrounding annotation style: skip annotations that only repeat an inferred type, but keep explicit types where the file or exported contract already uses them; annotate when a stricter type than inferred is wanted (e.g. an enum instead of `string`).
 - Order production files top-down when supported by the language: put the primary public API first, followed by supporting types and implementation details. In test files, describe scenarios before test helpers. Avoid initialization-order dependencies; in TypeScript/JavaScript modules, do not call a `const` helper at module load before it is initialized.
 - Comments explain why, never what. Delete commented-out code and obvious narration. Code should read without them.

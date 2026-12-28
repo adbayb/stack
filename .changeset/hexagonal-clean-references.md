@@ -4,7 +4,9 @@
 
 Restructure the `software-design` architecture references around two separate decisions: how code is organized, and how each module or slice is built inside.
 
-- `architecture-styles.md` guides both decisions with signals, example situations, a cost comparison, and growth paths.
-- `vertical-slice.md` owns modules, slices, hosts, and their interactions for every inner style. A project with one identified module is flattened, without a `modules/` folder.
-- `flat-slice.md` owns flat slices and their patterns (transaction script, functional core, domain model, pipeline, MVVM), with code and when to use each.
-- `hexagonal.md` and `clean-architecture.md` own the inside of a module or slice, aligned with the `adbayb/hexagonal-architecture` and `adbayb/clean-architecture` reference implementations.
+- `architecture-style-selection.md` guides both decisions with signals, example situations, a cost comparison, and growth paths.
+- `architecture-modules-and-slices.md` owns modules, slices, hosts, and their interactions for every inner style. A project with one identified module is flattened, without a `modules/` folder.
+- `architecture-style-flat.md` owns flat slices and their patterns (transaction script, functional core, domain model, pipeline, MVVM), with code and when to use each.
+- `architecture-style-hexagonal.md` and `architecture-style-clean.md` own the inside of a module or slice, aligned with the `adbayb/hexagonal-architecture` and `adbayb/clean-architecture` reference implementations.
+- Every reference filename starts with its category, and the style references share one section order. Instructions that name a published file need the new name: `architecture-styles.md` is now `architecture-style-selection.md`, `api-surface.md` `design-api-surface.md`, `solid-grasp.md` `design-solid-grasp.md`, `cohesion-coupling.md` `design-cohesion-coupling.md`, `patterns.md` `design-patterns.md`, `clean-code.md` `code-style.md`, `language-conventions.md` `code-language-conventions.md`, `smells-antipatterns.md` `code-smells.md`, `testing-refactoring.md` `code-testing-refactoring.md`, and `security.md` `code-security.md`.
+- The `AGENTS.md` templates point at the skill's testing and security rules without naming a file.

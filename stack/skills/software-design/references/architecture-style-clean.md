@@ -1,8 +1,8 @@
-# Clean Architecture
+# Architecture Style: Clean
 
-Layers inside each slice of a rule-heavy module, following the reference implementation at https://github.com/adbayb/clean-architecture (a TypeScript and React modular monolith: a catalog module, a bookmark module, a web host, and a shared kernel in one package). Entities and use cases stay independent of views, data sources, and frameworks; source imports point inward only. Names and files below are TypeScript and follow the reference strictly; in another language keep the same roles, suffixes, and layout, and apply that language's casing and module conventions (`language-conventions.md`). This reference is exempt from the line budget: keep it exhaustive.
+Layers inside each slice of a rule-heavy module, following the reference implementation at https://github.com/adbayb/clean-architecture (a TypeScript and React modular monolith: a catalog module, a bookmark module, a web host, and a shared kernel in one package). Entities and use cases stay independent of views, data sources, and frameworks; source imports point inward only. Names and files below are TypeScript and follow the reference strictly; in another language keep the same roles, suffixes, and layout, and apply that language's casing and module conventions (`code-language-conventions.md`). This reference is exempt from the line budget: keep it exhaustive.
 
-`vertical-slice.md` owns modules, slices, hosts, and how they interact. This file owns the layers inside each slice, the recipe, and the shared kernel. The style applies to a whole module, so its slices share one recipe; other modules can stay flat.
+`architecture-modules-and-slices.md` owns modules, slices, hosts, and how they interact. This file owns the layers inside each slice, the recipe, and the shared kernel. The style applies to a whole module, so its slices share one recipe; other modules can stay flat.
 
 ## Structure
 
@@ -72,20 +72,6 @@ Tests sit next to the file they exercise. The kernel serves the Clean modules: a
 
 The second entry point of an entity slice is the one exception to the entry point rule: `index.ts` exports a React provider, so a use case importing it would depend on React.
 
-## Layers
-
-| Layer                     | May import                                                                                                     | Must not import                                                    |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `entities`                | Own entities, `shared/entities`                                                                                | Every outer layer, packages, I/O globals                           |
-| `use-cases`               | Entities, `shared/{entities,use-cases}`                                                                        | Adapters, frameworks, packages, I/O globals                        |
-| `adapters`                | Use cases, entities, `shared/{entities,use-cases,adapters}`                                                    | Frameworks, packages, I/O globals                                  |
-| `frameworks/data-sources` | Adapter contracts, entities, inner kernel layers, `shared/frameworks/data-sources`                             | React, design system                                               |
-| `frameworks/react`        | Every inner layer, its own data sources, every shared entry point, `index.ts` of an entity slice in the module | Data sources of another slice, feature slices, module entry points |
-
-I/O globals are `fetch`, `document`, `window`, `localStorage`, `navigator`, and similar. The kernel follows the same rows; its only package is the `Result` library, wrapped in `shared/entities/result.ts`.
-
-Same-layer imports are allowed. Runtime calls cross outward only through contracts the inner layer owns: the entity slice owns the gateway boundary, the use case owns its input and output boundaries, the gateway adapter owns the data source boundary.
-
 ## Naming
 
 | Element                 | File                                                    | Symbol                                                        |
@@ -108,6 +94,70 @@ Same-layer imports are allowed. Runtime calls cross outward only through contrac
 | Host                    | `hosts/<driver>/main.tsx`                               | `Main`                                                        |
 
 Contracts end in `Boundary`. Data crossing a boundary ends in `Data` (use cases), `Dto` (data sources), or `ViewModel` (presenters).
+
+## Dependencies
+
+| Layer                     | May import                                                                                                     | Must not import                                                    |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `entities`                | Own entities, `shared/entities`                                                                                | Every outer layer, packages, I/O globals                           |
+| `use-cases`               | Entities, `shared/{entities,use-cases}`                                                                        | Adapters, frameworks, packages, I/O globals                        |
+| `adapters`                | Use cases, entities, `shared/{entities,use-cases,adapters}`                                                    | Frameworks, packages, I/O globals                                  |
+| `frameworks/data-sources` | Adapter contracts, entities, inner kernel layers, `shared/frameworks/data-sources`                             | React, design system                                               |
+| `frameworks/react`        | Every inner layer, its own data sources, every shared entry point, `index.ts` of an entity slice in the module | Data sources of another slice, feature slices, module entry points |
+
+I/O globals are `fetch`, `document`, `window`, `localStorage`, `navigator`, and similar. The kernel follows the same rows; its only package is the `Result` library, wrapped in `shared/entities/result.ts`.
+
+Same-layer imports are allowed. Runtime calls cross outward only through contracts the inner layer owns: the entity slice owns the gateway boundary, the use case owns its input and output boundaries, the gateway adapter owns the data source boundary.
+
+## Rules
+
+### Slices and hosts
+
+The rules of `architecture-modules-and-slices.md` apply unchanged. Clean adds:
+
+- An entity slice shares its gateway contract with inner layers and its provider and hook with `frameworks/react`. State changes travel through the gateway's `subscribe`, not between feature slices.
+- `hosts/<driver>/main.tsx` nests the gateway providers and fills the slots.
+- Merging two slices that are one capability can loosen CQS on purpose: `toggle-bookmark` checks and toggles.
+
+### Shared kernel
+
+- Organize `shared/` by the same layers as a slice. Import each layer through its own entry point; there is no root `shared/index.ts`, so a use case cannot reach a presenter contract by accident.
+- A kernel layer imports only the same or an inner layer. Only `frameworks/` and hosts import `shared/frameworks/*`. The kernel imports no module or host.
+- Keep it small and mostly domain-free; `design-cohesion-coupling.md` owns when to promote code.
+
+### Entities
+
+- Extend `Entity<Attributes>` without a constructor. A static `create` running guards and value objects is the only way to build one; it returns a `Result`. Expose attributes through getters.
+- Declare the gateway boundary in the entity file, with only the operations use cases call. `toEntity` is a detail of the gateway and stays out of it.
+- Use value objects for identity and for values that carry rules (price). Equality is by identity for entities, by value for value objects.
+
+### Use cases
+
+- Extend `UseCaseInteractor` without a constructor. Take input data, call the gateway, push output data to the presenter with `display`; return nothing.
+- Never put entities or formatted text in output data: map entities to plain values.
+- Search, filter, and sort rules run here, not in the view.
+- When the same use case can run again before it settles, present only the latest request, and none after `dispose`.
+- Report progress as output data (`{ status: "pending" }`, then `{ status: "settled", ... }`), so the presenter decides what stays displayed meanwhile.
+- To keep a view in sync with changes made elsewhere, subscribe through the gateway in `execute` and release in `dispose`. Change notification is use case behavior, not a React helper.
+- When the gateway read fails, present the failure; do not treat it as an empty list.
+- When a read-then-write must not interleave, put a `runExclusive(id, action)` operation in the gateway boundary and let the gateway serialize it.
+
+### Adapters
+
+- The controller translates a view request into input data, awaits the use case, and returns nothing. Input pacing such as debounce belongs here. It never calls a gateway or presenter.
+- The presenter maps output data to a view model: formatting, and failures to messages with `formatFailure`. Keep it separate from the controller so another output format can plug in.
+- The entity gateway extends `EntityGateway` and implements the entity's boundary, mapping DTOs with the protected `toEntity`.
+
+### Frameworks
+
+- Only `react/` (anything importing React) and `data-sources/` (I/O) exist under `frameworks/`. Rename the UI folder for another UI technology; keep the grouping by role.
+- A data source implements `<Entity>DataSourceBoundary`, usually by extending `NetworkDataSource`, and treats vendor payloads as `unknown`: `toDto` validates, then maps. Validate a list first, then each item, so one malformed item is one failure. Give network calls a timeout (`design-cohesion-coupling.md`); the reference client does not set one.
+- The provider builds the gateway and data source once and shares them through `createDependencyInjection`. Swapping the data source changes only the provider.
+- The hook only wires gateway, presenter, interactor, and controller, memoized, and returns `{ controller, viewModel }`. The view calls `controller.execute` in an effect and `controller.dispose` in the cleanup of an effect that depends on the controller only.
+
+### Failures
+
+Expected failures are values. Entities, gateways, and data sources return a `Result` whose failure is a `DomainError`; use cases forward it in output data; presenters translate its `code` for the user. The technical `message` never reaches the view. Throw only for programming errors, such as a hook used outside its provider.
 
 ## Shared kernel contracts
 
@@ -299,57 +349,7 @@ export type Hook<C extends Controller<AnyInput>, VM extends ViewModel | ViewMode
 
 Create a primitive only when a slice uses it, and reuse one before writing a local type.
 
-## Rules
-
-### Slices and hosts
-
-The rules of `vertical-slice.md` apply unchanged. Clean adds:
-
-- An entity slice shares its gateway contract with inner layers and its provider and hook with `frameworks/react`. State changes travel through the gateway's `subscribe`, not between feature slices.
-- `hosts/<driver>/main.tsx` nests the gateway providers and fills the slots.
-- Merging two slices that are one capability can loosen CQS on purpose: `toggle-bookmark` checks and toggles.
-
-### Shared kernel
-
-- Organize `shared/` by the same layers as a slice. Import each layer through its own entry point; there is no root `shared/index.ts`, so a use case cannot reach a presenter contract by accident.
-- A kernel layer imports only the same or an inner layer. Only `frameworks/` and hosts import `shared/frameworks/*`. The kernel imports no module or host.
-- Keep it small and mostly domain-free; `cohesion-coupling.md` owns when to promote code.
-
-### Entities
-
-- Extend `Entity<Attributes>` without a constructor. A static `create` running guards and value objects is the only way to build one; it returns a `Result`. Expose attributes through getters.
-- Declare the gateway boundary in the entity file, with only the operations use cases call. `toEntity` is a detail of the gateway and stays out of it.
-- Use value objects for identity and for values that carry rules (price). Equality is by identity for entities, by value for value objects.
-
-### Use cases
-
-- Extend `UseCaseInteractor` without a constructor. Take input data, call the gateway, push output data to the presenter with `display`; return nothing.
-- Never put entities or formatted text in output data: map entities to plain values.
-- Search, filter, and sort rules run here, not in the view.
-- When the same use case can run again before it settles, present only the latest request, and none after `dispose`.
-- Report progress as output data (`{ status: "pending" }`, then `{ status: "settled", ... }`), so the presenter decides what stays displayed meanwhile.
-- To keep a view in sync with changes made elsewhere, subscribe through the gateway in `execute` and release in `dispose`. Change notification is use case behavior, not a React helper.
-- When the gateway read fails, present the failure; do not treat it as an empty list.
-- When a read-then-write must not interleave, put a `runExclusive(id, action)` operation in the gateway boundary and let the gateway serialize it.
-
-### Adapters
-
-- The controller translates a view request into input data, awaits the use case, and returns nothing. Input pacing such as debounce belongs here. It never calls a gateway or presenter.
-- The presenter maps output data to a view model: formatting, and failures to messages with `formatFailure`. Keep it separate from the controller so another output format can plug in.
-- The entity gateway extends `EntityGateway` and implements the entity's boundary, mapping DTOs with the protected `toEntity`.
-
-### Frameworks
-
-- Only `react/` (anything importing React) and `data-sources/` (I/O) exist under `frameworks/`. Rename the UI folder for another UI technology; keep the grouping by role.
-- A data source implements `<Entity>DataSourceBoundary`, usually by extending `NetworkDataSource`, and treats vendor payloads as `unknown`: `toDto` validates, then maps. Validate a list first, then each item, so one malformed item is one failure. Give network calls a timeout (`cohesion-coupling.md`); the reference client does not set one.
-- The provider builds the gateway and data source once and shares them through `createDependencyInjection`. Swapping the data source changes only the provider.
-- The hook only wires gateway, presenter, interactor, and controller, memoized, and returns `{ controller, viewModel }`. The view calls `controller.execute` in an effect and `controller.dispose` in the cleanup of an effect that depends on the controller only.
-
-### Failures
-
-Expected failures are values. Entities, gateways, and data sources return a `Result` whose failure is a `DomainError`; use cases forward it in output data; presenters translate its `code` for the user. The technical `message` never reaches the view. Throw only for programming errors, such as a hook used outside its provider.
-
-## Recipe for a module
+## Recipe
 
 1. Entity slice: entity with its gateway boundary, gateway, data source, provider, `index.ts`.
 2. Feature slice: use case, controller, presenter, view model, hook, view, `index.ts`.
@@ -373,7 +373,7 @@ A functional style suits a React product codebase where blocks rarely hold state
 
 ## Boundary enforcement
 
-Encode the rules in tooling, on top of the module and slice rules of `vertical-slice.md`. The reference combines two checks.
+Encode the rules in tooling, on top of the module and slice rules of `architecture-modules-and-slices.md`. The reference combines two checks.
 
 **Lint:** `eslint-plugin-boundaries` through Oxlint, rule `boundaries/dependencies` with `default: "allow"` and `checkInternals: true`.
 

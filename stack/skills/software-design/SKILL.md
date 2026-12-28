@@ -28,7 +28,7 @@ Bare acronyms are expanded once here; references rely on this glossary.
 
 ## Workflow
 
-Ask when a wrong guess is costly; otherwise choose the sensible default and state it. Skip a step only with a reason.
+Ask when a wrong guess is costly; otherwise choose the sensible default and state it. Skip a step only with a reason. Reference names start with their category: `architecture-` (organization and `architecture-style-` for inner styles), `design-` (interfaces, responsibilities, coupling, patterns), `code-` (writing, testing, securing), and `review`.
 
 ### 1. Choose the mode
 
@@ -38,33 +38,33 @@ Ask when a wrong guess is costly; otherwise choose the sensible default and stat
 
 ### 2. Shape the module and slice
 
-- Load `references/language-conventions.md`; decide the target language's module, test, naming, and documentation conventions. Stop here for changes that add no unit to an existing structure.
-- Load `references/architecture-styles.md` and `references/vertical-slice.md`; identify the modules (with only one, no `modules/` folder) and the slice before writing code. These rules are the same for every inner style.
-- Choose the inner style per module or slice, then load only its reference: `references/flat-slice.md` for flat slices and their patterns (transaction script by default), `references/hexagonal.md` for a hexagon in a module or one slice, or `references/clean-architecture.md` for a Clean module.
+- Load `references/code-language-conventions.md`; decide the target language's module, test, naming, and documentation conventions. Stop here for changes that add no unit to an existing structure.
+- Load `references/architecture-style-selection.md` and `references/architecture-modules-and-slices.md`; identify the modules (with only one, no `modules/` folder) and the slice before writing code. These rules are the same for every inner style.
+- Choose the inner style per module or slice, then load only its reference: `references/architecture-style-flat.md` for flat slices and their patterns (transaction script by default), `references/architecture-style-hexagonal.md` for a hexagon in a module or one slice, or `references/architecture-style-clean.md` for a Clean module.
 - State the modules, the style, and the deciding signal in one sentence.
 
 ### 3. Design the public surface
 
-- Load `references/api-surface.md` before adding or changing a public API, domain invariant, value representation, persistence contract, or transaction boundary.
-- Load the naming convention in `references/clean-code.md` before naming new functions, types, or modules, public or internal.
+- Load `references/design-api-surface.md` before adding or changing a public API, domain invariant, value representation, persistence contract, or transaction boundary.
+- Load the naming convention in `references/code-style.md` before naming new functions, types, or modules, public or internal.
 
 ### 4. Assign responsibilities
 
-- Load `references/solid-grasp.md` before defining classes, modules, interfaces, or dependencies.
+- Load `references/design-solid-grasp.md` before defining classes, modules, interfaces, or dependencies.
 
 ### 5. Keep it simple and decoupled
 
-- Load `references/cohesion-coupling.md` for sharing, collaboration, resource ownership, and retry safety.
+- Load `references/design-cohesion-coupling.md` for sharing, collaboration, resource ownership, and retry safety.
 - Keep larger cleanups separate from the current change.
 
 ### 6. Use patterns only for present pain
 
-- Load `references/patterns.md` before introducing a named pattern.
+- Load `references/design-patterns.md` before introducing a named pattern.
 
 ### 7. Make it clean, tested, secure
 
-- Load `references/clean-code.md`, `references/testing-refactoring.md`, and `references/security.md` before finishing.
-- Scan `references/smells-antipatterns.md` against touched code.
+- Load `references/code-style.md`, `references/code-testing-refactoring.md`, and `references/code-security.md` before finishing.
+- Scan `references/code-smells.md` against touched code.
 - Re-read the whole diff for parallel code paths, special cases an existing general path already handles, and dead code; fold them into the general path before finishing.
 - Run relevant tests and record verification.
 - For a non-trivial contract change (public API, cross-slice dependency, or security), offer a review-mode pass, run in a fresh context when available; do not run it unprompted.

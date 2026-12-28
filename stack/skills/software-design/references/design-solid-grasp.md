@@ -1,14 +1,14 @@
-# SOLID + GRASP
+# Design: SOLID and GRASP
 
-Apply when defining classes, modules, interfaces, or dependency graphs. Use the inner style chosen in `architecture-styles.md`; apply these principles to functions and modules as well as classes. They do not require an interface, class, or layer for each role.
+Apply when defining classes, modules, interfaces, or dependency graphs. Use the inner style chosen in `architecture-style-selection.md`; apply these principles to functions and modules as well as classes. They do not require an interface, class, or layer for each role.
 
 ## SOLID
 
 - **S: Single Responsibility.** One actor, one reason to change. Split unrelated policy, coordination, and I/O when they change independently; a cohesive flat transaction script may coordinate its own I/O. Symptom of violation: Divergent Change (one unit edited for unrelated reasons).
-- **O: Open/Closed.** Protect stable policy from recurring variant changes. A local, exhaustive switch over a closed union is fine; introduce a strategy or handler when repeated variation causes Shotgun Surgery. Apply the selection gate in `patterns.md`.
+- **O: Open/Closed.** Protect stable policy from recurring variant changes. A local, exhaustive switch over a closed union is fine; introduce a strategy or handler when repeated variation causes Shotgun Surgery. Apply the selection gate in `design-patterns.md`.
 - **L: Liskov Substitution.** Any subtype must be usable through the parent contract without surprises. Do not strengthen preconditions or weaken postconditions; do not throw `NotImplemented` from an inherited method (Refused Bequest). Prefer composition if the is-a is fake.
 - **I: Interface Segregation.** No fat interfaces. Split `Repository` into `Reader`/`Writer` if callers need only one side; split callbacks so clients implement only what they use. Violation smell: unused dependencies injected "just in case".
-- **D: Dependency Inversion.** In layered styles, domain depends on inner-owned ports; adapters implement them and the composition root wires them. The chosen style's reference owns the import rules, and flat slices need no ports (`flat-slice.md`); use `api-surface.md` for infrastructure type boundaries. A function parameter can supply a seam without a new interface.
+- **D: Dependency Inversion.** In layered styles, domain depends on inner-owned ports; adapters implement them and the composition root wires them. The chosen style's reference owns the import rules, and flat slices need no ports (`architecture-style-flat.md`); use `design-api-surface.md` for infrastructure type boundaries. A function parameter can supply a seam without a new interface.
 
 ## GRASP (responsibility assignment)
 
@@ -16,7 +16,7 @@ Apply when defining classes, modules, interfaces, or dependency graphs. Use the 
 - **Creator:** B creates A if B aggregates, contains, or closely uses A.
 - **Controller:** one non-UI coordinator per use case; thin, delegates to domain.
 - **Low Coupling / High Cohesion:** prefer the assignment that reduces cross-module chatter.
-- **Polymorphism / Protected Variations:** isolate demonstrated volatile points behind an interface; follow `patterns.md` before replacing conditionals.
+- **Polymorphism / Protected Variations:** isolate demonstrated volatile points behind an interface; follow `design-patterns.md` before replacing conditionals.
 - **Pure Fabrication / Indirection:** introduce a port/adapter or mediator only to protect the domain, not for ceremony.
 
 ## Composition over inheritance

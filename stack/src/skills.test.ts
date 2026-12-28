@@ -22,12 +22,13 @@ const MAX_MARKDOWN_LINES = 100;
 
 // Architecture references carry full layouts and worked code: exhaustive by design.
 const BUDGET_EXEMPT_REFERENCES = new Set([
-	"clean-architecture.md",
-	"flat-slice.md",
-	"hexagonal.md",
-	"vertical-slice.md",
+	"architecture-modules-and-slices.md",
+	"architecture-style-clean.md",
+	"architecture-style-flat.md",
+	"architecture-style-hexagonal.md",
 ]);
 
+const SOFTWARE_DESIGN_RULE_REFERENCE = /^(?:architecture|code|design)-[a-z0-9-]+\.md$/u;
 const NON_RULE_REFERENCES = new Set(["sources.md"]);
 const REVIEW_REFERENCE = /^review(?:-[a-z0-9-]+)?\.md$/u;
 const PREREQUISITE = /^([a-z0-9]+(?:-[a-z0-9]+)*)(?: >=(\d+\.\d+\.\d+))?$/u;
@@ -168,6 +169,15 @@ describe("skills", () => {
 					`${path} points to missing cross-skill reference \`${skill}/${reference}\`.`,
 				).toBe(true);
 			}
+		}
+	});
+
+	test("should prefix every software-design rule reference with its category", () => {
+		for (const reference of getRuleReferences("software-design")) {
+			expect(
+				reference,
+				`${reference}: start the filename with \`architecture-\`, \`design-\`, or \`code-\`.`,
+			).toMatch(SOFTWARE_DESIGN_RULE_REFERENCE);
 		}
 	});
 

@@ -1,4 +1,4 @@
-# Architecture Styles: organize first, then the lightest inner style
+# Architecture Style: Selection
 
 Architecture answers three separate questions. Answer them in order:
 
@@ -6,18 +6,18 @@ Architecture answers three separate questions. Answer them in order:
 2. **Which slices exist?** A slice is one capability, or one entity that several capabilities share. Every project has slices.
 3. **How is each module or slice built inside?** Choose its inner style: flat, hexagonal, or Clean.
 
-Modules and slices organize code; inner styles protect rules from technology. They are not alternatives: the first two answers follow the same rules whatever the third one is, and each module or slice can pick its own style. `vertical-slice.md` owns questions 1 and 2; this file owns question 3. Names below illustrate boundaries; apply the project's conventions (`language-conventions.md`).
+Modules and slices organize code; inner styles protect rules from technology. They are not alternatives: the first two answers follow the same rules whatever the third one is, and each module or slice can pick its own style. `architecture-modules-and-slices.md` owns questions 1 and 2; this file owns question 3. Names below illustrate boundaries; apply the project's conventions (`code-language-conventions.md`).
 
 ## One skeleton for every style
 
 `<unit>` is `src/modules/<module>/` with several modules, and `src/` with a single one. Hosts are always in `src/hosts/<driver>/`.
 
-| Inner style | Applies to     | Shape                                                      | Reference               |
-| ----------- | -------------- | ---------------------------------------------------------- | ----------------------- |
-| Flat        | One slice      | `<unit>/<slice>/`                                          | `flat-slice.md`         |
-| Hexagonal   | A whole module | `<unit>/{hexagon,adapters}/`; a slice is a driver port     | `hexagonal.md`          |
-| Hexagonal   | One slice      | `<unit>/<slice>/{hexagon,adapters}/`; neighbors stay flat  | `hexagonal.md`          |
-| Clean       | A whole module | `<unit>/<slice>/{entities,use-cases,adapters,frameworks}/` | `clean-architecture.md` |
+| Inner style | Applies to     | Shape                                                      | Reference                         |
+| ----------- | -------------- | ---------------------------------------------------------- | --------------------------------- |
+| Flat        | One slice      | `<unit>/<slice>/`                                          | `architecture-style-flat.md`      |
+| Hexagonal   | A whole module | `<unit>/{hexagon,adapters}/`; a slice is a driver port     | `architecture-style-hexagonal.md` |
+| Hexagonal   | One slice      | `<unit>/<slice>/{hexagon,adapters}/`; neighbors stay flat  | `architecture-style-hexagonal.md` |
+| Clean       | A whole module | `<unit>/<slice>/{entities,use-cases,adapters,frameworks}/` | `architecture-style-clean.md`     |
 
 Mixed styles are normal: a flat `catalog` module can sit next to a hexagonal `pricing` module. The host sees only entry points, so a style change stays inside its unit.
 
@@ -46,7 +46,7 @@ The number of modules is not a signal for any style: it answers question 1 only.
 3. Are at least two Clean signals present? No: hexagonal. Yes: Clean.
 4. Still torn between two styles? Take the lighter one; the growth path below keeps the upgrade local.
 
-In a flat slice, then choose the pattern in `flat-slice.md`: transaction script by default, functional core for one hard decision, domain model for shared rules, pipeline for volume, MVVM for hard view state.
+In a flat slice, then choose the pattern in `architecture-style-flat.md`: transaction script by default, functional core for one hard decision, domain model for shared rules, pipeline for volume, MVVM for hard view state.
 
 State the result in one sentence with the deciding signal: "One module, so no `modules/`; hexagonal, because pricing rules run from HTTP and a queue consumer."
 

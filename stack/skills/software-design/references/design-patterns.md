@@ -1,4 +1,4 @@
-# Design Patterns: use sparingly
+# Design: Patterns
 
 Source catalog: https://refactoring.guru/design-patterns. Patterns are tools, not goals.
 
@@ -22,7 +22,7 @@ Cite a present, concrete pain before naming a pattern: "the same checkout-varian
 
 ## Behavioral
 
-- **Strategy:** replace a type-code switch or if-chain repeated across units with interchangeable policies; a local exhaustive switch stays (Open/Closed in `solid-grasp.md`).
+- **Strategy:** replace a type-code switch or if-chain repeated across units with interchangeable policies; a local exhaustive switch stays (Open/Closed in `design-solid-grasp.md`).
 - **Command:** encapsulate a use case as an object (queue, undo, audit log).
 - **Observer / Pub-Sub:** notify other slices of domain events without direct coupling. Keep events immutable facts about the past.
 - **State / Template Method:** lifecycle with well-defined transitions; otherwise prefer explicit functions + guard clauses.

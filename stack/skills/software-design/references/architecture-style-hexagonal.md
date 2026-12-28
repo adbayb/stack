@@ -1,8 +1,8 @@
-# Hexagonal Architecture
+# Architecture Style: Hexagonal
 
-Ports and adapters around an application core, following the reference implementation at https://github.com/adbayb/hexagonal-architecture (a TypeScript and React catalog: browse products, toggle bookmarks, list bookmarks). It applies Cockburn's pattern (https://alistair.cockburn.us/hexagonal-architecture/) with Garrido de Paz's development sequence (https://jmgarridopaz.github.io/content/hexagonalarchitecture-ig/intro.html). Goal: drivers use the application without real devices, so test cases are the first drivers and the hexagon is done when it passes with test doubles. Names and files below are TypeScript; apply the target language's conventions (`language-conventions.md`). This reference is exempt from the line budget: keep it exhaustive.
+Ports and adapters around an application core, following the reference implementation at https://github.com/adbayb/hexagonal-architecture (a TypeScript and React catalog: browse products, toggle bookmarks, list bookmarks). It applies Cockburn's pattern (https://alistair.cockburn.us/hexagonal-architecture/) with Garrido de Paz's development sequence (https://jmgarridopaz.github.io/content/hexagonalarchitecture-ig/intro.html). Goal: drivers use the application without real devices, so test cases are the first drivers and the hexagon is done when it passes with test doubles. Names and files below are TypeScript; apply the target language's conventions (`code-language-conventions.md`). This reference is exempt from the line budget: keep it exhaustive.
 
-`vertical-slice.md` owns modules, slices, hosts, and how they interact. This file owns the inside of one hexagon.
+`architecture-modules-and-slices.md` owns modules, slices, hosts, and how they interact. This file owns the inside of one hexagon.
 
 ## Structure
 
@@ -156,7 +156,9 @@ Dependency direction is a source property. At runtime `GetProducts` calls out to
 
 Failures are thrown errors or rejected promises: entities throw, adapters reject with a domain error, use cases let them pass, and the driver adapter catches them and shows its own words, never the internal message. If the project already returns result values, use them in every port instead of mixing both.
 
-## Development sequence
+## Recipe
+
+Build a capability in Garrido de Paz's order:
 
 | Stage | Driver     | Hexagon   | Driven side  | Purpose                                     |
 | ----- | ---------- | --------- | ------------ | ------------------------------------------- |
@@ -179,11 +181,27 @@ These are stages, not variants to keep in the repository. S2 scenarios stay as r
 
 A contract file imports the test runner, so production code must not import it.
 
-## Extending
+## Grow
 
 - **New driven technology:** implement the existing port in `adapters/<tech>/`, map at that boundary, run the port contract test, test failures, wire it in the host. Use-case tests stay unchanged.
 - **New driver:** call the existing driver ports from `adapters/<tech>/` and compose them in `hosts/<driver>/`. Never call a driven port from a driver: that bypasses the use cases.
 - **New behavior:** define the driver port, write scenarios with doubles, implement the use case and domain, then connect real adapters.
+
+## Hexagonal versus Clean
+
+Both keep source imports pointing inward, with the inside owning contracts that the outside implements. `architecture-style-selection.md` owns the choice.
+
+| Hexagonal                                           | Clean (`architecture-style-clean.md`)                |
+| --------------------------------------------------- | ---------------------------------------------------- |
+| `domain/`                                           | `entities/` in an entity slice                       |
+| Use case (`GetProducts`)                            | Interactor (`GetProductsInteractor`)                 |
+| Driver port (`GetProductsPort`)                     | Input boundary (`UseCaseInputBoundary`)              |
+| Returned plain data, formatted by the view          | Output boundary and presenter producing a view model |
+| Driven port (`ProductDirectoryPort`)                | Gateway boundary (`ProductEntityGatewayBoundary`)    |
+| Driven adapter (`DummyJsonProductDirectoryAdapter`) | Entity gateway plus data source                      |
+| `hosts/<driver>`                                    | `hosts/<driver>` plus providers and hooks            |
+| Thrown domain errors                                | `Result` values carrying a `DomainError`             |
+| Slices are driver ports in one core                 | Slices are folders, each with its layers             |
 
 ## Classes or functions
 
@@ -206,25 +224,9 @@ const createGetBookmarks = (bookmarkStore: BookmarkStorePort): GetBookmarksPort 
 });
 ```
 
-## Hexagonal versus Clean
-
-Both keep source imports pointing inward, with the inside owning contracts that the outside implements. `architecture-styles.md` owns the choice.
-
-| Hexagonal                                           | Clean (`clean-architecture.md`)                      |
-| --------------------------------------------------- | ---------------------------------------------------- |
-| `domain/`                                           | `entities/` in an entity slice                       |
-| Use case (`GetProducts`)                            | Interactor (`GetProductsInteractor`)                 |
-| Driver port (`GetProductsPort`)                     | Input boundary (`UseCaseInputBoundary`)              |
-| Returned plain data, formatted by the view          | Output boundary and presenter producing a view model |
-| Driven port (`ProductDirectoryPort`)                | Gateway boundary (`ProductEntityGatewayBoundary`)    |
-| Driven adapter (`DummyJsonProductDirectoryAdapter`) | Entity gateway plus data source                      |
-| `hosts/<driver>`                                    | `hosts/<driver>` plus providers and hooks            |
-| Thrown domain errors                                | `Result` values carrying a `DomainError`             |
-| Slices are driver ports in one core                 | Slices are folders, each with its layers             |
-
 ## Boundary enforcement
 
-Encode the dependency table in tooling, on top of the module and slice rules of `vertical-slice.md`. The reference combines two checks.
+Encode the dependency table in tooling, on top of the module and slice rules of `architecture-modules-and-slices.md`. The reference combines two checks.
 
 **Architecture test** (`src/architecture.test.ts`): it parses production files, collects imports, re-exports, type-only imports, literal dynamic imports, and side-effect imports, and asserts:
 

@@ -1,20 +1,20 @@
-# Cohesion + Coupling
+# Design: Cohesion and Coupling
 
 High cohesion: things that change together live together. Low coupling: dependencies are narrow, explicit, and point toward stable code.
 
 ## Cohesion
 
 - Functional cohesion per module: all elements serve the single stated purpose.
-- Co-locate the handler, rules, tests, and mapping of one capability in its slice, or in its module when the slices share a hexagon (`vertical-slice.md`).
+- Co-locate the handler, rules, tests, and mapping of one capability in its slice, or in its module when the slices share a hexagon (`architecture-modules-and-slices.md`).
 - Sharing threshold (this reference owns the rule; other references cite it). Tolerate duplication and promote stepwise: an individual symbol at the second existing consumer; a shared module, package, or shared entity at the Rule of Three (third real consumer: one owner, versioned, free of slice-specific branches); a cross-module Shared Kernel only when additional modules need it. Planned consumers and same-package tests do not count; published-API consumers do.
 
 ## Coupling
 
-- Inside a slice, or toward an entity slice, prefer a direct call through the existing public contract or an explicit parameter; `vertical-slice.md` owns interaction between feature slices and modules. Inject a port when isolation or substitution needs it. Use events when consumers need independent reactions and eventual consistency is acceptable; account for delivery failures, duplicates, and ordering. Do not add messaging infrastructure just to reduce imports.
+- Inside a slice, or toward an entity slice, prefer a direct call through the existing public contract or an explicit parameter; `architecture-modules-and-slices.md` owns interaction between feature slices and modules. Inject a port when isolation or substitution needs it. Use events when consumers need independent reactions and eventual consistency is acceptable; account for delivery failures, duplicates, and ordering. Do not add messaging infrastructure just to reduce imports.
 - Tell-Don't-Ask / Law of Demeter: pass intent (`refund(orderId)`), do not pull entrails (`order.getCustomer().getWallet().debit()`). Avoid global mutable state, deep relative imports across slices/modules, and cross-slice table joins.
 - Depend in the direction of stability; hide volatile details behind ports. Keep dependencies between modules/slices/packages narrow, intentional, and pointing toward stable, lower-level code. No cycles.
 - Measure informally: "If I change X, how many files must change?" One is ideal; more than three signals Shotgun Surgery or Inappropriate Intimacy.
-- Prefer platform features and existing dependencies. Add a third-party dependency only when adopting it costs less than owning the code, weighing maintenance health, security exposure, size, and license; follow `security.md` for locking and upgrades.
+- Prefer platform features and existing dependencies. Add a third-party dependency only when adopting it costs less than owning the code, weighing maintenance health, security exposure, size, and license; follow `code-security.md` for locking and upgrades.
 
 ## Resource and effect ownership
 

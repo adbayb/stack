@@ -11,7 +11,7 @@ Never install or upgrade dependencies or run releases while reviewing; dependenc
 - Confirm target (files, slice, repo, or PR diff) and non-goals. Keep the scope bounded, but audit everything inside it exhaustively: for a broad target, split it into slices and cover each in turn instead of sampling.
 - For a PR review, audit changed files and direct dependents; report unrelated findings separately.
 - Note the inner style and slice boundaries from the codebase; state assumptions when missing.
-- Run existing tests and the relevant linters/formatters first to establish a baseline; red baselines follow `testing-refactoring.md`. If project dependencies are missing, stop and ask.
+- Run existing tests and the relevant linters/formatters first to establish a baseline; red baselines follow `code-testing-refactoring.md`. If project dependencies are missing, stop and ask.
 
 ### 2. Detect
 
@@ -35,17 +35,17 @@ Present the `## Report` below first. For a PR review, default to the report and 
 
 - Fix only present violations inside the audited slice: no new functionality, frameworks, or speculative patterns; removing speculative code is in scope, adding "flexibility" is not. If a fix would widen the API surface or cross a slice boundary, propose it and stop.
 - Fix Blockers first, then Majors. Fix Boy Scout-cheap Minors in the touched code as a separate change; do not create a commit unless asked. Park unrelated Minors and out-of-slice findings in the report.
-- **Behavior fixes are a separate lane.** For any severity, follow the behavior-fix sequence in `testing-refactoring.md`; every fix keeps its test-integrity rules.
+- **Behavior fixes are a separate lane.** For any severity, follow the behavior-fix sequence in `code-testing-refactoring.md`; every fix keeps its test-integrity rules.
 - Fix order inside one file:
     1. Delete dead code.
-    2. Narrow API using `api-surface.md`.
-    3. Reduce coupling using `cohesion-coupling.md`.
+    2. Narrow API using `design-api-surface.md`.
+    3. Reduce coupling using `design-cohesion-coupling.md`.
     4. Extract responsibilities (SRP).
     5. Replace repeated type switches with Strategy only for a present violation.
     6. Insert ports/adapters at I/O edges only for a present violation (hexagonal/clean modules; flat slices exempt).
     7. Rename for intent.
-    8. Clean naming/comments using `clean-code.md`.
-- One responsibility per change. Use the mapped rule reference for mechanics, and load `patterns.md` before introducing a named pattern; the fix order is audit policy, not a new design rule.
+    8. Clean naming/comments using `code-style.md`.
+- One responsibility per change. Use the mapped rule reference for mechanics, and load `design-patterns.md` before introducing a named pattern; the fix order is audit policy, not a new design rule.
 
 ### 5. Verify
 
