@@ -1,5 +1,11 @@
 # @adbayb/stack
 
+## 3.10.2
+
+### Patch Changes
+
+- [#227](https://github.com/adbayb/stack/pull/227) [`0cdd9ce`](https://github.com/adbayb/stack/commit/0cdd9cecfd55623fcda91c7f44377e7bb7529282) Thanks [@adbayb](https://github.com/adbayb)! - Avoid migration conflicts when GitHub Actions versions are bumped independently.
+
 ## 3.10.1
 
 ### Patch Changes
