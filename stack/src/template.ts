@@ -75,6 +75,14 @@ const TEMPLATE_VARIABLE_MATCHER = /\{\{(.*?)\}\}/giu;
 const VERSION_REGEXP = /^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)(?:-(?<prerelease>[\w.]+))?$/u;
 const PUBLISHED_SUFFIX_REGEXP = /\.tmpl$/u;
 const LICENSE_YEAR_REGEXP = /^Copyright \(c\) (?<year>\d{4})/mu;
+
+const ACTION_VERSION_REGEXP =
+	/^(?<prefix>[ \t]*(?:-[ \t]+)?uses:[ \t]*["']?[\w.-]+\/[\w./-]+@)(?<version>v\d+(?:\.\d+){0,2}|\d+\.\d+(?:\.\d+)?)(?<suffix>["']?[ \t]*(?:#[^\r\n]*)?\r?)$/u;
+
+const WORKFLOW_PATH_REGEXP = /^\.github\/workflows\/[^/]+\.ya?ml$/u;
+const INDENT_REGEXP = /^[ \t]*/u;
+const BLOCK_SCALAR_REGEXP = /:[ \t]*[|>](?:[+-][1-9]?|[1-9][+-]?)?[ \t]*(?:#.*)?\r?$/u;
+const VERSION_PREFIX_REGEXP = /^v/u;
 // Only match markers written by `mergeFile` to avoid flagging unrelated `>>>>>>>` lines.
 const CONFLICT_MARKER_REGEXP = /^>{7} @adbayb\/stack@\S+ template$/mu;
 // Minimum share of lines a dropped and an added template file must have in common to be a rename (Git's default).
@@ -380,7 +388,7 @@ const getContentChange = async (file: {
 	}
 
 	// Merge a new template file colliding with a local one against an empty base: Git narrows the conflict to the differing lines.
-	const merge = await mergeFile(path, base ?? "", next, currentPath);
+	const merge = await mergeFile(path, base ?? "", current, next);
 
 	// Skip template changes the project already holds.
 	return isMoved || merge.content !== current ? toChange({ ...merge, type: "merge" }) : undefined;
@@ -615,18 +623,27 @@ const readTemplate = async (root: string, model: Partial<TemplateModel>) => {
  *
  * @param path - The project path the merge result is written to (used in conflict markers).
  * @param base - The base template content.
+ * @param current - The project content.
  * @param next - The next template content.
- * @param currentPath - The project file holding local edits, when it differs from `path` (renames).
  * @returns The merged content and whether it holds conflicts.
  */
-const mergeFile = async (path: string, base: string, next: string, currentPath = path) => {
+const mergeFile = async (path: string, base: string, current: string, next: string) => {
 	const directory = await mkdtemp(join(tmpdir(), "stack-merge-"));
 
 	try {
 		const basePath = join(directory, "base");
 		const nextPath = join(directory, "next");
+		const currentPath = join(directory, "current");
 
-		await Promise.all([writeFile(basePath, base), writeFile(nextPath, next)]);
+		const contents = WORKFLOW_PATH_REGEXP.test(path)
+			? normalizeActionVersions(base, current, next)
+			: { base, current, next };
+
+		await Promise.all([
+			writeFile(basePath, contents.base),
+			writeFile(currentPath, contents.current),
+			writeFile(nextPath, contents.next),
+		]);
 
 		const { error, status, stderr, stdout } = spawnSync(
 			"git",
@@ -639,7 +656,7 @@ const mergeFile = async (path: string, base: string, next: string, currentPath =
 				"base template",
 				"-L",
 				`@adbayb/stack@${VERSION} template`,
-				resolveFromWorkingDirectory(currentPath),
+				currentPath,
 				basePath,
 				nextPath,
 			],
@@ -657,6 +674,101 @@ const mergeFile = async (path: string, base: string, next: string, currentPath =
 	} finally {
 		await rm(directory, { force: true, recursive: true });
 	}
+};
+
+// Align unambiguous action bumps before merging so adjacent edits do not conflict.
+const normalizeActionVersions = (base: string, current: string, next: string) => {
+	const baseFile = getActionVersions(base);
+	const currentFile = getActionVersions(current);
+	const nextFile = getActionVersions(next);
+
+	for (const [key, baseAction] of baseFile.actions) {
+		const currentAction = currentFile.actions.get(key);
+		const nextAction = nextFile.actions.get(key);
+
+		if (baseAction === undefined || currentAction === undefined || nextAction === undefined) {
+			continue;
+		}
+
+		const localOrder = compareActionVersions(currentAction.version, baseAction.version);
+		const templateOrder = compareActionVersions(nextAction.version, baseAction.version);
+		const combinedOrder = compareActionVersions(currentAction.version, nextAction.version);
+
+		if (
+			localOrder === 1 &&
+			templateOrder !== undefined &&
+			templateOrder >= 0 &&
+			combinedOrder !== undefined
+		) {
+			const version = combinedOrder >= 0 ? currentAction.version : nextAction.version;
+			const line = key.replace("@", `@${version}`);
+
+			baseFile.lines[baseAction.index] = line;
+			currentFile.lines[currentAction.index] = line;
+			nextFile.lines[nextAction.index] = line;
+		}
+	}
+
+	return {
+		base: baseFile.lines.join("\n"),
+		current: currentFile.lines.join("\n"),
+		next: nextFile.lines.join("\n"),
+	};
+};
+
+const getActionVersions = (content: string) => {
+	const lines = content.split("\n");
+	const actions = new Map<string, undefined | { index: number; version: string }>();
+	let blockIndent: number | undefined;
+
+	for (const [index, line] of lines.entries()) {
+		const indent = INDENT_REGEXP.exec(line)?.[0].length ?? 0;
+
+		if (blockIndent !== undefined) {
+			if (line.trim() === "" || indent > blockIndent) {
+				continue;
+			}
+
+			blockIndent = undefined;
+		}
+
+		if (BLOCK_SCALAR_REGEXP.test(line)) {
+			blockIndent = indent;
+		}
+
+		const match = ACTION_VERSION_REGEXP.exec(line);
+
+		if (match === null) {
+			continue;
+		}
+
+		const { prefix = "", suffix = "", version = "" } = match.groups ?? {};
+		const key = `${prefix}${suffix}`;
+
+		actions.set(key, actions.has(key) ? undefined : { index, version });
+	}
+
+	return { actions, lines };
+};
+
+const compareActionVersions = (versionA: string, versionB: string) => {
+	if (versionA.startsWith("v") !== versionB.startsWith("v")) {
+		return undefined;
+	}
+
+	const partsA = versionA.replace(VERSION_PREFIX_REGEXP, "").split(".").map(BigInt);
+	const partsB = versionB.replace(VERSION_PREFIX_REGEXP, "").split(".").map(BigInt);
+
+	for (let index = 0; index < 3; index += 1) {
+		const partA = partsA[index] ?? 0n;
+		const partB = partsB[index] ?? 0n;
+
+		if (partA !== partB) {
+			return partA > partB ? 1 : -1;
+		}
+	}
+
+	return versionA === versionB ? 0 : undefined;
 };
 
 const getDefaultBranchStackVersion = async () => {
