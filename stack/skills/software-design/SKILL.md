@@ -22,7 +22,7 @@ Bare acronyms are expanded once here; references rely on this glossary.
 - **YAGNI**: You Aren't Gonna Need It. **KISS**: Keep It Simple, Stupid. **DRY**: Don't Repeat Yourself.
 - **POLA**: Principle of Least Astonishment. **CQS**: Command Query Separation. **CQRS**: Command Query Responsibility Segregation.
 - **FIRST**: Fast, Independent, Repeatable, Self-validating, Timely.
-- **REST**: Representational State Transfer. **RPC**: Remote Procedure Call. **MVC**: Model-View-Controller. **MVVM**: Model-View-ViewModel.
+- **REST**: Representational State Transfer. **RPC**: Remote Procedure Call. **MVC**: Model-View-Controller. **MVP**: Model-View-Presenter. **MVVM**: Model-View-ViewModel.
 - **API**: Application Programming Interface. **I/O**: Input/Output. **DB**: database. **DTO**: Data Transfer Object. **ORM**: Object-Relational Mapper. **SDK**: Software Development Kit. **HTTP**: Hypertext Transfer Protocol. **CLI**: Command-Line Interface. **FS**: file system.
 - **DI**: Dependency Injection. **ID**: identifier. **OO**: object-oriented. **SQL**: Structured Query Language. **UI**: user interface. **JSON**: JavaScript Object Notation. **ASCII**: American Standard Code for Information Interchange. **PR**: pull request. **CRUD**: Create, Read, Update, Delete.
 
@@ -36,11 +36,12 @@ Ask when a wrong guess is costly; otherwise choose the sensible default and stat
 - Review: the user asks to review, audit, assess, or score existing code or a pull request. Run step 8 only; it loads the rule references each check needs.
 - Unclear (for example "look at `src/refund/`" or "what about this module?"): ask one question before loading any reference, such as "Should I review it and report findings first, or change the code directly?" Never edit code in review mode before the report.
 
-### 2. Shape the slice
+### 2. Shape the module and slice
 
-- Load `references/language-conventions.md` and `references/architecture-styles.md`; decide the target language's module, test, naming, and documentation conventions, then choose the slice boundary and inner style before writing code.
-- Load only the chosen style's reference: `references/vertical-slice.md` for flat slices, their inner patterns (transaction script, MVVM), or a hexagon inside one slice; `references/hexagonal.md` for hexagonal; `references/clean-architecture.md` for Clean Architecture. Skip all three for changes that add no unit to an existing structure.
-- State the choice and its deciding signal in one sentence.
+- Load `references/language-conventions.md`; decide the target language's module, test, naming, and documentation conventions. Stop here for changes that add no unit to an existing structure.
+- Load `references/architecture-styles.md` and `references/vertical-slice.md`; identify the modules (with only one, no `modules/` folder) and the slice before writing code. These rules are the same for every inner style.
+- Choose the inner style per module or slice, then load only its reference: `references/flat-slice.md` for flat slices and their patterns (transaction script by default), `references/hexagonal.md` for a hexagon in a module or one slice, or `references/clean-architecture.md` for a Clean module.
+- State the modules, the style, and the deciding signal in one sentence.
 
 ### 3. Design the public surface
 
@@ -76,9 +77,9 @@ Ask when a wrong guess is costly; otherwise choose the sensible default and stat
 
 Write mode: for a non-trivial implementation, close with a short design note covering the relevant items below; omit unchanged or inapplicable items.
 
-- Slice: capability and location.
+- Module and slice: capability, location, and whether the project is flattened or split into modules.
 - API surface: what is newly public and why nothing more was added.
-- Inner style: chosen style and dependency direction.
+- Inner style: chosen style, pattern in a flat slice, and dependency direction.
 - Principles/patterns: only those that changed a decision.
 - Testability and verification: how the domain is tested without I/O; what ran.
 
@@ -92,7 +93,7 @@ Review mode: the findings report defined in `references/review.md`, which replac
 
 Write request: "Add a refund endpoint."
 
-- Slice: `src/refund-order/` owns the use case end to end.
+- Module and slice: `src/refund-order/` owns the use case end to end; the project has one module, so no `modules/` folder.
 - API surface: `refundOrder(input: RefundOrderInput): Result<Refund>`; no speculative flags or routes.
 - Inner style: flat slice with a transaction script, because the refund is one procedure; the payment call is an explicit parameter.
 - Principles/patterns: SRP at the use-case boundary; no named pattern needed.

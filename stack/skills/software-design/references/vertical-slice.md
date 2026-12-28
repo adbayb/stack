@@ -1,273 +1,212 @@
-# Vertical Slice Architecture
+# Modules and Vertical Slices
 
-Code grouped by capability, each slice using the simplest inner design that fits, following the reference implementation at https://github.com/adbayb/vertical-slice-architecture (a TypeScript and React catalog: browse products, toggle bookmarks, list bookmarks) and Jimmy Bogard's description (https://www.jimmybogard.com/vertical-slice-architecture/). Goal: maximize cohesion inside a slice, minimize coupling between slices. Names and files below are TypeScript; apply the target language's conventions (`language-conventions.md`). This reference is exempt from the line budget: keep it exhaustive.
+How code is organized, whatever the inner style: modules split the business, slices split a module by capability, and hosts compose them. It follows the layout shared by the reference implementations (https://github.com/adbayb/vertical-slice-architecture, https://github.com/adbayb/hexagonal-architecture, https://github.com/adbayb/clean-architecture) and Jimmy Bogard's description of vertical slices (https://www.jimmybogard.com/vertical-slice-architecture/). Goal: maximize cohesion inside a module and a slice, minimize coupling between them. Names and files below are TypeScript; apply the target language's conventions (`language-conventions.md`). This reference is exempt from the line budget: keep it exhaustive.
 
-Vertical slicing decides where code lives, not how it is built inside. A slice can be flat, hexagonal, or Clean, and neighbors can differ. This reference owns the slice folder and flat slices; `architecture-styles.md` owns the choice, and `hexagonal.md` and `clean-architecture.md` own their inner structure.
+This file decides where code lives. What a module or slice contains inside depends on its inner style: `architecture-styles.md` owns the choice, and `flat-slice.md`, `hexagonal.md`, and `clean-architecture.md` own the structure.
+
+## Vocabulary
+
+| Unit          | Answers                             | Name                          | Shares through                  |
+| ------------- | ----------------------------------- | ----------------------------- | ------------------------------- |
+| Module        | Which part of the business is this? | noun (`catalog`)              | The host                        |
+| Feature slice | What does the application do there? | verb phrase (`get-products`)  | An entity slice, or the host    |
+| Entity slice  | What do several features share?     | singular noun (`product`)     | Its entry point                 |
+| Host          | How does it run?                    | driver (`web`, `http`, `cli`) | Nothing: no unit imports a host |
 
 ## Structure
 
+Slices below are flat to keep the tree short; the folders above the slice are the same for every inner style.
+
+**One module: flatten.** There is no `modules/` folder and no module `index.ts`; slices sit directly under `src/`.
+
 ```text
 src/
-├── get-products/                    # query slice: verb phrase
-│   ├── get-products.ts              # behavior: input type, output type, one function
-│   ├── get-products-view.tsx        # UI of this capability, owns its local view state
+├── get-products/                    # feature slice
+│   ├── get-products.ts
+│   ├── get-products-view.tsx
 │   ├── get-products.test.ts
-│   └── index.ts                     # slice API: only what the outside consumes
-├── toggle-bookmark/                 # command slice
-│   ├── toggle-bookmark.ts           # pure state transition
-│   ├── toggle-bookmark-button.tsx
-│   ├── toggle-bookmark.test.ts
-│   └── index.ts
-├── get-bookmarks/
-│   ├── get-bookmarks.ts
-│   ├── get-bookmarks-view.tsx
-│   ├── get-bookmarks.test.ts
-│   └── index.ts
-├── host/                            # composition root, never exported from the package
-│   ├── app.tsx                      # composes slices, owns application-wide state
-│   └── main.tsx                     # runtime entry
-└── index.ts                         # package API: re-exports what the host consumes
+│   └── index.ts                     # slice entry point
+├── archive-product/                 # feature slice
+├── product/                         # entity slice, because both features share it
+└── hosts/
+    └── web/                         # composition root: imports slice entry points
+        ├── index.tsx                # runtime entry: creates state and adapters, mounts
+        └── main.tsx                 # composes the views
 ```
 
-There is no `features/` container, no horizontal `components/`, `services/`, or `repositories/` folder, and no `shared/` folder until the sharing threshold (`cohesion-coupling.md`) is met. A slice holds only the files its capability needs: a backend slice has a handler instead of a view, a pure command may have no UI.
+**Two modules or more: add one level.** Each module owns its slices and its entry point.
 
-## Naming
+```text
+src/
+├── modules/
+│   ├── catalog/
+│   │   ├── index.ts                 # module entry point: what hosts can use
+│   │   ├── get-products/            # feature slice
+│   │   └── product/                 # entity slice
+│   └── bookmark/
+│       ├── index.ts
+│       ├── bookmark.test.ts         # scenario across the module's slices
+│       ├── get-bookmarks/           # feature slice
+│       ├── toggle-bookmark/         # feature slice
+│       └── bookmark/                # entity slice: model and store
+└── hosts/
+    └── web/                         # composition root: imports module entry points
+```
 
-| Element       | Form                                    | Example                                   |
-| ------------- | --------------------------------------- | ----------------------------------------- |
-| Slice folder  | verb phrase `<verb>-<noun>`, kebab-case | `get-products/`, `toggle-bookmark/`       |
-| Behavior file | slice name                              | `toggle-bookmark.ts`                      |
-| Behavior      | slice name as a function                | `toggleBookmark`                          |
-| Input         | function name + `Input`                 | `ToggleBookmarkInput`                     |
-| View          | slice name + `View`, or its UI role     | `GetProductsView`, `ToggleBookmarkButton` |
-| Slot prop     | `<purpose>Slot`                         | `actionSlot`                              |
-| Test          | behavior file + `.test`                 | `toggle-bookmark.test.ts`                 |
-| Host          | `host/`                                 | `host/app.tsx`, `host/main.tsx`           |
+The same two layouts for each inner style:
+
+| Inner style      | One module                                              | Two modules or more                                                      |
+| ---------------- | ------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Flat             | `src/<slice>/`                                          | `src/modules/<module>/<slice>/`                                          |
+| Hexagonal module | `src/{hexagon,adapters}/`                               | `src/modules/<module>/{hexagon,adapters}/`                               |
+| Hexagonal slice  | `src/<slice>/{hexagon,adapters}/`                       | `src/modules/<module>/<slice>/{hexagon,adapters}/`                       |
+| Clean module     | `src/<slice>/{entities,use-cases,adapters,frameworks}/` | `src/modules/<module>/<slice>/{entities,use-cases,adapters,frameworks}/` |
+
+In a hexagonal module, slices are not folders: a feature slice is a driver port, its use case, and its view, which share one verb phrase, and the module's `domain/` plays the role of the entity slice. Clean adds its shared kernel in `src/shared/`.
+
+There is no `features/` container and no global `controllers/`, `components/`, `services/`, `models/`, or `repositories/` folder in any layout. Outside Clean, there is no `shared/` folder until the sharing threshold (`cohesion-coupling.md`) is met.
 
 ## Rules
 
-### Slice boundary
+### Modules
 
-- One slice per capability: a request, command, or query a user or caller can name. Keep its behavior, UI or handler, data access, mapping, and tests together, so a change to the capability has one home.
+- Split into modules only when at least two are identified today. Two areas are separate modules when their language, data, change cadence, or owner differ: `catalog` describes products, `bookmark` remembers what a reader saved.
+- One area with many capabilities is one module with many slices, not several modules. A planned second module does not count.
+- A module owns its slices, its data, and its vocabulary. It exposes the minimum through its `index.ts`.
+- A module never imports another module, not even its `index.ts`, and never reads its tables.
+- Every module chooses its own inner style. Every slice lives in a module once modules exist, even when the module has a single slice.
+- Keep modules as folders in one package. Promote one to a workspace package only when separate builds, manifests, or ownership pay for the configuration.
+
+### Slices
+
+- One feature slice per capability: a request, command, or query a user or caller can name. Keep its behavior, UI or handler, data access, mapping, and tests together, so a change to the capability has one home.
+- Name it with a verb phrase. `get` slices are queries and never change state; other verbs are commands.
 - Merge two slices when they always change together; split one when its parts change for different reasons.
-- Expose the minimum through the slice `index.ts`. Keep query helpers, input types, and internal models unexported until a consumer exists. The package `index.ts` re-exports only what the host or published consumers use.
-- Test internal behavior by importing its file directly inside the slice; test a public command through the slice entry point.
+- Add an entity slice when at least two feature slices share a model or state. Until then, the model stays in its only feature slice.
+- An entity slice holds the model, its rules, and the way to reach its data. It must not grow into a service with every operation on the entity: operations are feature slices.
+- A feature slice never imports another feature slice. An entity slice imports no other slice.
 
-### Communication between slices
+### Entry points
 
-Prefer the first option that works:
+- Reach a slice or module through its entry point, never its internals. Clean's inner layers have one exception, described in `clean-architecture.md`.
+- In TypeScript/JavaScript, an entry point is a barrel (`index.ts` or `index.js`) containing only re-exports, including type-only ones: no local declarations or executable code. In other languages, use the idiomatic module and export conventions.
+- Export only what a consumer uses today. Keep handlers, input types, and query helpers internal, and test them by importing their file from inside the unit.
+- A package `src/index.ts` exists only when the package is published or imported by another one.
 
-1. **Host composition:** the host renders or calls both slices and passes data between them.
-2. **Consumer-owned slot or callback:** the slice that needs foreign UI or behavior declares a prop (`actionSlot`), and the host fills it. Neither slice knows the other.
-3. **Explicit contract:** import another slice's `index.ts` when the dependency is real, one-way, and stable. Vertical slicing does not ban this; it bans deep imports and cycles.
-4. **Domain event:** only for independent reactions that accept eventual consistency (`cohesion-coupling.md`).
+### Hosts
 
-- Duplicate small contracts deliberately. `Bookmark` and `ToggleBookmarkItem` are both `{ id, title }`, yet each slice owns its own: they are separate contracts that may diverge, not one piece of knowledge. Duplicated business rules are different; give those one owner.
-- State used by one slice stays in it (filters, open drawer). State used by several slices belongs to the host, which passes the current value in and applies the returned value.
+- `hosts/<driver>/` is the only place that knows several modules. It creates state and adapters, injects them, composes views or routes, and runs. One folder per driver.
+- With several modules, it imports module entry points only; with one module, slice entry points (or the hexagon and its adapters).
+- Keep business rules out of it: it passes a store to `ToggleBookmarkButton`; it does not decide what toggling means.
+- Create shared state and adapters once per host and pass the same instance to every consumer.
 
-### Inside a flat slice
+## Interaction
 
-- Use a transaction script by default, and move to another pattern only on its signal (Patterns inside a slice, below).
-- Prefer pure functions for queries and transitions: explicit input, returned output, no mutation of the input. Keep I/O at the slice edge and pass it as a parameter when a test needs to replace it.
-- Use functions by default. Use a class inside a slice only for stateful collaborators, lifecycle management, or invariants that need encapsulation.
-- Add no repository, service, port, adapter, event bus, or dependency injection layer without a present boundary to protect: with no replaceable I/O or complex invariant they are indirection only.
+Prefer the first pattern that works. The patterns are the same for every inner style.
 
-### Host
+| Need                                        | Pattern                                                                                          | Cost                               |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------- |
+| Share a model or state inside a module      | Entity slice (the `domain/` and driven ports in a hexagonal module)                              | A contract that must stay small    |
+| Place one unit's UI in another              | Slot prop (`actionSlot`) declared by the consumer, filled by the host                            | Wiring repeated per host           |
+| Call behavior of another module             | Function parameter, or driven port in a hexagon, declared by the consumer and filled by the host | One more contract to map           |
+| Move data between modules                   | Mapping at the host                                                                              | The host knows a little of both    |
+| React to a fact without blocking its source | Domain event, only when eventual consistency is acceptable (`cohesion-coupling.md`)              | Delivery, duplicates, and ordering |
+| None of these feels natural                 | Merge the slices or modules: they are one capability                                             | Wider unit                         |
 
-- The host is the only place that knows several slices. It wires, owns application-wide state, and mounts the runtime.
-- Keep business rules out of the host: it calls `toggleBookmark` and stores the result; it does not decide what toggling means.
+- Duplicate small contracts between modules deliberately: `{ id, title }` in a slot is not shared knowledge. Duplicated business rules are different; give those one owner.
+- Rejected: importing a sibling feature slice, importing another module, and a global store or event bus used only to avoid an import.
+- Bogard's description lets slices call each other; the stricter rule here keeps them removable. Relax it in a project only when it costs more than it protects, and say so in the project's documentation.
 
-## Patterns
+## Evolve the organization
 
-| Pattern                         | Where                               | Use it for                                                   |
-| ------------------------------- | ----------------------------------- | ------------------------------------------------------------ |
-| Package by feature              | `<verb>-<noun>/`                    | One home per capability                                      |
-| Composition root                | `host/app.tsx`                      | Wiring slices and owning shared state                        |
-| **Transaction script**          | `<slice>.ts`                        | Default behavior pattern: one procedure per request          |
-| Pure query and state transition | `getProducts`, `toggleBookmark`     | Deterministic results, tests without setup                   |
-| Slot                            | `actionSlot` prop                   | Composing another slice's UI without importing it            |
-| Immutable update                | `toggleBookmark` and the host state | Returning the next value instead of mutating the current one |
-| Deliberate contract duplication | `Bookmark`, `ToggleBookmarkItem`    | Keeping small slice contracts independently changeable       |
+| Signal                                               | Change                                                                                                                                   |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| A second module is identified in a flattened project | Move the existing units into `modules/<first>/`, add its `index.ts`, then create `modules/<second>/`; update host imports and lint globs |
+| Only one module remains, or was ever real            | Remove the `modules/` level and move its units under `src/`                                                                              |
+| A second feature slice needs the same model          | Extract the entity slice                                                                                                                 |
+| An entity slice has one consumer left                | Inline it                                                                                                                                |
+| Two modules always change together                   | Merge them                                                                                                                               |
+| Rules or I/O of one slice or module get harder       | Change its inner style only (`architecture-styles.md`)                                                                                   |
 
-## Patterns inside a slice
-
-Pick the pattern per slice. The logic patterns are alternatives; MVVM concerns the UI and combines with either.
-
-| Pattern                      | Organizes | Use when                                                                   | Move on when                                  |
-| ---------------------------- | --------- | -------------------------------------------------------------------------- | --------------------------------------------- |
-| Transaction script (default) | Behavior  | One request reads as one procedure                                         | The same rule recurs across procedures        |
-| Domain model                 | Behavior  | Invariants must hold across several operations                             | Rules also need isolation from I/O: hexagonal |
-| MVVM                         | UI state  | View state is the hard part: drafts, undo, cross-field or multi-step state | The complexity turns out to be business rules |
-
-### Transaction script
-
-The default for every slice (https://martinfowler.com/eaaCatalog/transactionScript.html): one procedure handles one request from start to end.
-
-- Name the procedure after the slice. Validate the input, load data, calculate, store, and return, in that order and in one readable function.
-- Call the database or API directly or through a thin wrapper. Pass that call as a parameter when a test must replace it; do not add a port or repository for it.
-- Extract a shared subtask as a helper function in the same slice, not as a service layer.
-- The pattern alone does not make a multi-step write atomic: open a database transaction when the steps must succeed together.
-- A pure transition such as `toggleBookmark` is the smallest form: no I/O, so the caller stores the result.
-
-```ts
-// cancel-order/cancel-order.ts: one request, one procedure, explicit I/O
-export type CancelOrderInput = Readonly<{ orderId: string }>;
-
-export const cancelOrder = async (input: CancelOrderInput, database: Database): Promise<void> => {
-	// Both writes succeed or fail together, and the row lock blocks a concurrent shipment.
-	await database.transaction(async (transaction) => {
-		const order = await transaction.findOrderForUpdate(input.orderId);
-
-		if (!order) {
-			throw new Error(`Order ${input.orderId} does not exist`);
-		}
-
-		if (order.status !== "pending") {
-			throw new Error("Only a pending order can be cancelled");
-		}
-
-		await transaction.updateOrderStatus(order.id, "cancelled");
-		await transaction.releaseStock(order.items);
-	});
-};
-```
-
-### MVVM
-
-The reference repository has no MVVM slice; these rules are this skill's own.
-
-- View: renders the viewmodel and forwards user actions. No decisions.
-- Viewmodel: holds view state and its transitions. It does no I/O itself: data access arrives as parameters or callbacks. Test it without rendering.
-- Model: the slice's behavior, such as its transaction script. Business rules stay there, not in the viewmodel.
-- In React, a pure reducer with a thin hook around it is usually enough: `<slice>-view-model.ts` and `<slice>-view.tsx`. Skip it when a few `useState` calls stay readable.
-- It also fits the views that drive a hexagon (`hexagonal.md`). In Clean, the presenter already produces a view model: do not add a second one for output formatting.
-
-## Hexagonal or Clean inside slices
-
-Vertical slicing stays in place when a slice needs more protection.
-
-**Hexagon inside one slice**, while its neighbors stay flat:
-
-```text
-src/
-├── get-products/                     # flat: transaction script
-├── quote-price/                      # hexagonal: rules and two tax providers
-│   ├── hexagon/                      # domain, ports, use cases, index.ts
-│   ├── adapters/                     # one folder per technology
-│   ├── quote-price-view.tsx          # driver: receives the driver port as a prop
-│   └── index.ts                      # view, use case, driver port, and adapters for the host
-└── host/                             # builds adapters, injects them, composes slices
-```
-
-- Apply the dependency rules of `hexagonal.md` inside the slice; the application's `host/` replaces its `hosts/`, and the view sits at the slice root, importing only driver port types from `hexagon/`.
-- When several slices start sharing entities or driven ports, move them into one hexagon for the module or application, where each capability becomes a driver port and a use case.
-
-**Clean layers inside slices:** `clean-architecture.md` is vertical slicing with layers. Modules contain feature slices, and each slice contains `use-cases/`, `adapters/`, and `frameworks/`. Apply it to a whole module, since its shared kernel and recipe pay off only when repeated; for a single slice, prefer a hexagon.
-
-## Growing a slice
-
-Change only the slice that hurts; its neighbors and the host keep using the same `index.ts`.
-
-| Signal inside the slice                                    | Change                                              |
-| ---------------------------------------------------------- | --------------------------------------------------- |
-| One procedure is long but has one flow                     | Extract private helper functions in the same folder |
-| The same rule recurs across operations                     | Give it one owner: a domain function or type        |
-| Invariants must hold across several operations             | Introduce a domain model in the slice               |
-| View state is the hard part                                | Apply MVVM to the slice's UI                        |
-| I/O must be replaceable, or several drivers call the rules | Put a hexagon inside the slice (`hexagonal.md`)     |
-| Several rule-heavy contexts need one enforced recipe       | Apply `clean-architecture.md` to those modules      |
-
-A slice is a code boundary, not a deployment boundary. A separately deployed system would also own its data and UI and integrate through stable APIs or messages.
+Move code in its own change, without behavior edits. A module or slice is a code boundary, not a deployment boundary: a separately deployed system would also own its data and UI and integrate through stable APIs or messages.
 
 ## Parallel work
 
-Slices make good task boundaries for several people or agents when the requirements are independent. Give each writer one slice and its expected public contract. Keep `src/index.ts`, host wiring, package configuration, and cross-slice contracts with one integration owner, then run the whole suite after integration. Do not split one tightly coupled capability across writers.
+Slices and modules make good task boundaries for several people or agents when the requirements are independent. Give each writer one unit and its expected public contract. Keep entry points, entity slices, host wiring, and package configuration with one integration owner, then run the whole suite after integration. Do not split one tightly coupled capability across writers.
 
 ## Boundary enforcement
 
-The reference relies on review; a folder alone is only a convention. When boundaries matter, add lint rules (`architecture-styles.md`):
+A folder alone is only a convention. Encode these rules in lint, package tooling (`package.json` `exports`), or an architecture test; elsewhere than TypeScript/JavaScript, use the ecosystem's equivalent:
 
-1. A slice imports another slice only through its `index.ts`, or not at all when the project chooses full independence.
-2. No slice imports `host/`.
-3. The host imports slices through public entry points only.
-4. No import cycles between slices.
+1. A module imports no other module.
+2. A feature slice imports only the entity slices of its module, through their entry point; an entity slice imports no slice.
+3. A host imports only entry points of modules, or of slices in a flattened project.
+4. Nothing imports `hosts/`.
+
+The vertical slice repository uses `no-restricted-imports` with one override per zone and a registry of entity slices, because a path pattern cannot tell a feature slice from an entity slice:
+
+```ts
+// oxlint.config.ts (excerpt): restrictImports(files, group) returns one override
+const ENTITY_SLICES = { bookmark: ["bookmark"], catalog: ["product"] };
+const PARENT_IMPORTS = ["..", "../**", "./..", "./../**"];
+
+const moduleOverrides = Object.entries(ENTITY_SLICES).flatMap(([module, entitySlices]) => [
+	// Feature slices can only import the entity slices of their module, through their index.
+	restrictImports(
+		[`src/modules/${module}/*/**`],
+		[...PARENT_IMPORTS, ...entitySlices.map((entitySlice) => `!../${entitySlice}`)],
+	),
+	// Entity slices import no other slice.
+	restrictImports(
+		entitySlices.map((entitySlice) => `src/modules/${module}/${entitySlice}/**`),
+		PARENT_IMPORTS,
+	),
+]);
+
+const hostOverride = restrictImports(
+	["src/hosts/**"],
+	[...PARENT_IMPORTS, ...Object.keys(ENTITY_SLICES).map((module) => `!../../modules/${module}`)],
+);
+```
+
+In a flattened project, drop the `modules/<module>/` segment and let hosts import `!../../<slice>`. Register each new module and entity slice, and extend the patterns before adding subfolders to a flat slice. Hexagonal and Clean add their own checks on top.
 
 ## Example
 
+Two modules that do not know each other, composed by the host. The slices are flat; their code is in `flat-slice.md`.
+
 ```ts
-// toggle-bookmark/toggle-bookmark.ts: pure transition, owns its contract
-export type ToggleBookmarkInput = Readonly<{
-	bookmarks: readonly ToggleBookmarkItem[];
-	item: ToggleBookmarkItem;
-}>;
+// modules/bookmark/bookmark/index.ts: entity slice shared by the two feature slices
+export type { Bookmark } from "./bookmark";
+export { createBookmarkStore } from "./bookmark-store";
+export type { BookmarkStore } from "./bookmark-store";
 
-export type ToggleBookmarkItem = Readonly<{ id: string; title: string }>;
-
-export const toggleBookmark = (input: ToggleBookmarkInput): readonly ToggleBookmarkItem[] => {
-	const { bookmarks, item } = input;
-
-	if (bookmarks.some(({ id }) => id === item.id)) {
-		return bookmarks.filter(({ id }) => id !== item.id);
-	}
-
-	return [...bookmarks, item];
-};
-
-// toggle-bookmark/index.ts
-export { toggleBookmark } from "./toggle-bookmark";
+// modules/bookmark/toggle-bookmark/index.ts: only the view is public
 export { ToggleBookmarkButton } from "./toggle-bookmark-button";
 
-// get-bookmarks/get-bookmarks.ts: same shape, separate contract
-export type Bookmark = Readonly<{ id: string; title: string }>;
-export type GetBookmarksInput = Readonly<{ bookmarks: readonly Bookmark[] }>;
+// modules/bookmark/index.ts
+export { createBookmarkStore } from "./bookmark";
+export type { Bookmark, BookmarkStore } from "./bookmark";
+export { GetBookmarksView } from "./get-bookmarks";
+export { ToggleBookmarkButton } from "./toggle-bookmark";
 
-export const getBookmarks = (input: GetBookmarksInput): readonly Bookmark[] => {
-	return input.bookmarks.toReversed();
-};
-
-// get-products/index.ts: the query stays internal, only the view is public
-export { GetProductsView } from "./get-products-view";
+// modules/catalog/index.ts
+export { GetProductsView } from "./get-products";
 ```
 
 ```tsx
-// get-products/get-products-view.tsx: declares the slot it needs, knows no other slice
+// modules/catalog/get-products/get-products-view.tsx: declares the slot, knows no bookmark
 type GetProductsViewProps = {
 	readonly actionSlot: (product: Pick<Product, "id" | "title">) => ReactElement;
 };
 
-export const GetProductsView = ({ actionSlot }: GetProductsViewProps) => {
-	const [search, setSearch] = useState("");
-	const products = getProducts({ search });
-
-	return (
-		<>
-			<TextInput
-				onChange={setSearch}
-				value={search}
-			/>
-			{products.map((product) => (
-				<Card
-					key={product.id}
-					title={product.title}
-					footer={actionSlot(product)}
-				/>
-			))}
-		</>
-	);
-};
-
-// host/app.tsx: composition root, owns the shared state and fills the slots
-export const App = () => {
-	const [bookmarks, setBookmarks] = useState<readonly Bookmark[]>([]);
-
-	const renderBookmarkAction = (item: Bookmark) => (
+// hosts/web/main.tsx: fills the slots
+export const Main = ({ bookmarkStore }: { readonly bookmarkStore: BookmarkStore }) => {
+	const renderBookmarkAction = ({ id, title }: Bookmark) => (
 		<ToggleBookmarkButton
-			id={item.id}
-			title={item.title}
-			isBookmarked={bookmarks.some(({ id }) => id === item.id)}
-			onToggle={(toggled) => {
-				setBookmarks((current) => toggleBookmark({ bookmarks: current, item: toggled }));
-			}}
+			id={id}
+			title={title}
+			store={bookmarkStore}
 		/>
 	);
 
@@ -275,23 +214,15 @@ export const App = () => {
 		<>
 			<GetBookmarksView
 				actionSlot={renderBookmarkAction}
-				bookmarks={bookmarks}
+				store={bookmarkStore}
 			/>
 			<GetProductsView actionSlot={renderBookmarkAction} />
 		</>
 	);
 };
+
+// hosts/web/index.tsx: creates the shared state once
+createRoot(root).render(<Main bookmarkStore={createBookmarkStore()} />);
 ```
 
-```ts
-// toggle-bookmark/toggle-bookmark.test.ts: no setup, no doubles
-test("should add an unsaved item without changing the input", () => {
-	const bookmarks = [{ id: "1", title: "First" }];
-
-	expect(toggleBookmark({ bookmarks, item: { id: "2", title: "Second" } })).toStrictEqual([
-		{ id: "1", title: "First" },
-		{ id: "2", title: "Second" },
-	]);
-	expect(bookmarks).toStrictEqual([{ id: "1", title: "First" }]);
-});
-```
+If `catalog` later becomes hexagonal, its `index.ts` also exports a use case and an adapter, `hosts/web/index.tsx` builds them, and `bookmark` does not change.

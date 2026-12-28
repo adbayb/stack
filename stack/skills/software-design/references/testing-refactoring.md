@@ -20,7 +20,7 @@
 - Follow `FIRST` and the Testing Pyramid: many fast unit tests on pure domain, fewer integration tests at adapters, minimal end-to-end.
 - Never weaken or delete a failing test, or suppress a check, to make a fix pass. A test encoding wrong behavior changes only in the behavior-fix lane below, with the previous contract recorded.
 - Keep tests deterministic: control clocks/randomness, isolate state, and synchronize asynchronous work by observable events instead of sleeps. Clean up resources and restore mocks, globals, timers, and working-directory changes even after assertions fail; in TypeScript/JavaScript projects using Vitest, use cleanup hooks and the appropriate `vi` restoration APIs, and otherwise use the project's test framework.
-- Verify adapter contracts with focused integration tests where fakes could hide query, serialization, transaction, or external error semantics; mock-only tests do not prove an adapter works.
+- Verify adapter contracts with focused integration tests where fakes could hide query, serialization, transaction, or external error semantics; mock-only tests do not prove an adapter works. When a fake and a real adapter implement one port, run one shared contract test against both (`hexagonal.md`).
 - For changed concurrent or retried behavior, exercise the relevant conflict, duplicate, timeout/cancellation, and partial-failure cases. Assert the final state and effect count; use controlled scheduling rather than probabilistic timing.
 
 ## Refactoring

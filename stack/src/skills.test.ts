@@ -20,9 +20,10 @@ const MAX_DESCRIPTION_LENGTH = 1024;
 const MAX_SKILL_NAME_LENGTH = 64;
 const MAX_MARKDOWN_LINES = 100;
 
-// Architecture references mirror full reference implementations: exhaustive by design.
+// Architecture references carry full layouts and worked code: exhaustive by design.
 const BUDGET_EXEMPT_REFERENCES = new Set([
 	"clean-architecture.md",
+	"flat-slice.md",
 	"hexagonal.md",
 	"vertical-slice.md",
 ]);

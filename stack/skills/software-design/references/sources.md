@@ -9,6 +9,7 @@ External sources, including these, are non-normative: repo rules and this skill 
 - Principles: https://awesome-architecture.com/collections/software-architecture/principles
 - Laws: https://lawsofsoftwareengineering.com/
 - Vertical slice architecture: https://github.com/adbayb/vertical-slice-architecture (reference implementation) and https://www.jimmybogard.com/vertical-slice-architecture/
+- Flat slice patterns: https://martinfowler.com/eaaCatalog/transactionScript.html, https://martinfowler.com/eaaCatalog/domainModel.html, https://www.destroyallsoftware.com/screencasts/catalog/functional-core-imperative-shell, https://www.enterpriseintegrationpatterns.com/patterns/messaging/PipesAndFilters.html, and https://learn.microsoft.com/en-us/dotnet/architecture/maui/mvvm
 - Hexagonal architecture: https://github.com/adbayb/hexagonal-architecture (reference implementation), https://alistair.cockburn.us/hexagonal-architecture/, and https://jmgarridopaz.github.io/content/hexagonalarchitecture-ig/intro.html
 - Hexagon layout (domain / ports / use cases): https://reflectoring.io/spring-hexagonal/ and https://devonfw.github.io/docs/java/current/architecture/hexagonal_architecture.html
 - Clean architecture: https://github.com/adbayb/clean-architecture (reference implementation) and https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html

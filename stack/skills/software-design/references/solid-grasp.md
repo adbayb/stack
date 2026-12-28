@@ -8,7 +8,7 @@ Apply when defining classes, modules, interfaces, or dependency graphs. Use the 
 - **O: Open/Closed.** Protect stable policy from recurring variant changes. A local, exhaustive switch over a closed union is fine; introduce a strategy or handler when repeated variation causes Shotgun Surgery. Apply the selection gate in `patterns.md`.
 - **L: Liskov Substitution.** Any subtype must be usable through the parent contract without surprises. Do not strengthen preconditions or weaken postconditions; do not throw `NotImplemented` from an inherited method (Refused Bequest). Prefer composition if the is-a is fake.
 - **I: Interface Segregation.** No fat interfaces. Split `Repository` into `Reader`/`Writer` if callers need only one side; split callbacks so clients implement only what they use. Violation smell: unused dependencies injected "just in case".
-- **D: Dependency Inversion.** In layered styles, domain depends on inner-owned ports; adapters implement them and the composition root wires them. Follow `architecture-styles.md` for dependency direction and flat-slice exemptions; use `api-surface.md` for infrastructure type boundaries. A function parameter can supply a seam without a new interface.
+- **D: Dependency Inversion.** In layered styles, domain depends on inner-owned ports; adapters implement them and the composition root wires them. The chosen style's reference owns the import rules, and flat slices need no ports (`flat-slice.md`); use `api-surface.md` for infrastructure type boundaries. A function parameter can supply a seam without a new interface.
 
 ## GRASP (responsibility assignment)
 
