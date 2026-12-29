@@ -1,5 +1,11 @@
 # @adbayb/stack
 
+## 3.10.3
+
+### Patch Changes
+
+- [#230](https://github.com/adbayb/stack/pull/230) [`4cd1484`](https://github.com/adbayb/stack/commit/4cd14844de3ff0963a60f51eb01b5bb0b5cab17e) Thanks [@adbayb](https://github.com/adbayb)! - Clarify that the technical-writing skill's Makespec version requirement applies to the skill version, not the CLI version.
+
 ## 3.10.2
 
 ### Patch Changes
