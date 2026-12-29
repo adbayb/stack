@@ -7,7 +7,7 @@ metadata:
     repository: adbayb/stack
     requires:
         - "makespec >=1.1.2"
-    version: "1.0.0"
+    version: "1.0.1"
 ---
 
 # Technical Writing
@@ -16,7 +16,7 @@ Write and review project documentation grounded in inspected sources, in two mod
 
 ## Prerequisite
 
-The `makespec` skill is required at the version declared by `metadata.requires`, and the `makespec` binary must be available on `PATH`. If either is missing or incompatible, stop before writing or reviewing documentation and ask the user to install or update it. Do not install anything without explicit approval.
+The installed `makespec` skill's `metadata.version` must satisfy the bound in this skill's `metadata.requires`. The `makespec` CLI is a separate component: verify that it is available on `PATH` and that `makespec --version` succeeds, but do not compare its version output with the skill-version bound. If the skill is missing or too old, or the CLI is not on `PATH` or does not run successfully, stop before writing or reviewing documentation and ask the user to install or update the relevant component. Do not install anything without explicit approval.
 
 Install the skill globally with:
 
@@ -30,7 +30,7 @@ Install the binary from a Makespec release as documented in its [README](https:/
 cargo install --path . --locked
 ```
 
-After approval, load the skill, confirm its frontmatter `metadata.version` satisfies `metadata.requires`, and verify `makespec --version` succeeds. The alternative `makespec init` installs the skill locally but also creates record directories and an adoption decision; do not run it without explicit approval. Do not continue with partial prerequisites. A missing mapped reference is an incompatibility to report, not a reason to recreate Makespec guidance here.
+After approval, load the skill, confirm its frontmatter `metadata.version` satisfies this skill's `metadata.requires`, and verify that `makespec --version` succeeds. The CLI's version is independent of the skill-version bound. The alternative `makespec init` installs the skill locally but also creates record directories and an adoption decision; do not run it without explicit approval. Do not continue with partial prerequisites. A missing mapped reference is an incompatibility to report, not a reason to recreate Makespec guidance here.
 
 ## Acronym glossary
 
