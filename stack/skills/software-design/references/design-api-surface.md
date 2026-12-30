@@ -14,6 +14,7 @@ If (1) has no answer, do not add it. Speculative Generality and Second-System Ef
 
 ## Design rules
 
+- **Minimal API surface.** Expose only names and behaviors required by current product requirements; omit speculative resources, options, fields, hooks, and alternatives.
 - **One purpose per unit.** Endpoints, functions, and classes serve one cohesive purpose. Split commands from queries (CQS): for example, `createOrder` mutates and returns the created identity or a success/failure outcome in the project's idiom; `getOrder(id)` does not change business state. Read-side I/O and adapter observability are allowed.
   This is the documented exception: a command may return the created identity or the project's standard success/failure outcome (such as a `Result` where idiomatic); queries never mutate.
 - **Few, explicit parameters.** Prefer at most 3 parameters. At 4+, check whether the function has multiple responsibilities or its inputs form a cohesive parameter record (object/struct); use one when it improves clarity, otherwise keep the simple signature. Where the language's call conventions support it, put required inputs before at most one optional options record, so adding a required input does not follow an optional one (`scan(path, options, signal)` -> `scan(path, signal, options)`). Platform conventions such as callback-last APIs still win. No boolean traps: `send(email, true)` -> `sendWelcome(email)` / `sendReset(email)`.

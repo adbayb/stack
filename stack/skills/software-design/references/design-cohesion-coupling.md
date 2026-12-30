@@ -5,7 +5,7 @@ High cohesion: things that change together live together. Low coupling: dependen
 ## Cohesion
 
 - Functional cohesion per module: all elements serve the single stated purpose.
-- Co-locate the handler, rules, tests, and mapping of one capability in its slice, or in its module when the slices share a hexagon (`architecture-modules-and-slices.md`).
+- Co-locate the handler, rules, tests, and mapping of one capability in its slice; for code shared across slices, promote only the cohesive unit that satisfies a real shared requirement (`architecture-modules-and-slices.md`).
 - Sharing threshold (this reference owns the rule; other references cite it). Tolerate duplication and promote stepwise: an individual symbol at the second existing consumer; a shared module, package, or shared entity at the Rule of Three (third real consumer: one owner, versioned, free of slice-specific branches); a cross-module Shared Kernel only when additional modules need it. Planned consumers and same-package tests do not count; published-API consumers do.
 
 ## Coupling
