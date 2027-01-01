@@ -1,6 +1,6 @@
 ---
 name: software-design
-description: "Design, write, refactor, and review readable, maintainable, testable code. Use whenever writing or changing code in any language (features, endpoints, components, scripts, bug fixes, refactors, tests, naming, APIs, types, modules, project structure), even when the user never mentions design, architecture, SOLID, patterns, or clean code. Also use when asked where code should live, how to structure, split, decouple, or simplify it, or which architecture fits (vertical slice, hexagonal, ports and adapters, Clean Architecture, modular monolith), and when asked to review, audit, assess, or score code, a diff, module, repo, or pull request for design quality: tech debt, code smells, SOLID violations, tight coupling, bloated APIs, or architecture compliance. Reviews report findings before any fix."
+description: "Design, write, refactor, and review readable, maintainable, testable code. Use whenever writing or changing code in any language (features, endpoints, components, scripts, bug fixes, refactors, tests, naming, APIs, types, modules, project structure), even when the user never mentions design, architecture, SOLID, patterns, or clean code. Also use when asked where code should live, how to structure, split, decouple, or simplify it, or which architecture fits (vertical slice, Hexagonal Architecture, ports and adapters, Clean Architecture, modular monolith), and when asked to review, audit, assess, or score code, a diff, module, repo, or pull request for design quality: tech debt, code smells, SOLID violations, tight coupling, bloated APIs, or architecture compliance. Reviews report findings before any fix."
 license: MIT
 metadata:
     author: adbayb
@@ -38,14 +38,14 @@ Ask when a wrong guess is costly; otherwise choose the sensible default and stat
 
 ### 2. Shape the module and slice
 
-- Load `references/code-style.md`; identify the target language's module, test, naming, and documentation conventions. For changes that add no unit to an existing structure, load only the core reference of a hexagonal or Clean Architecture unit, then continue with step 3.
+- Load `references/code-style.md`; identify the target language's module, test, naming, and documentation conventions. For changes that add no unit to an existing structure, load only the core reference of a Hexagonal Architecture or Clean Architecture unit, then continue with step 3.
 - Load `references/architecture-modules-and-slices.md`; identify the modules (with only one, no `modules/` folder) and the slice before writing code. Load `references/architecture-modules-and-slices-examples.md` only for a second module or a call between modules, and `references/architecture-boundaries-and-growth.md` only to add or change boundary checks, split or merge units, migrate technical folders, or share work between writers.
 - Identify the inner style. In a unit that already has one, keep it; otherwise load `references/architecture-style-selection.md` and choose per module or slice. Then load that style's core reference before the first edit, also when adding a driver, host, or route. Load its examples only for the first slice, pattern, or driver of that kind, or when a worked example is needed. Load its boundary checks when creating the first unit of that style or adding a layer, driver folder, or entry point, and update them in the same change.
 
 | Inner style                               | Core reference                               | Examples                                              | Boundary checks                                         |
 | ----------------------------------------- | -------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------- |
 | Flat slice, transaction script by default | `references/architecture-style-flat.md`      | `references/architecture-style-flat-examples.md`      | `references/architecture-boundaries-and-growth.md`      |
-| Hexagon in a module or one slice          | `references/architecture-style-hexagonal.md` | `references/architecture-style-hexagonal-examples.md` | `references/architecture-style-hexagonal-boundaries.md` |
+| Hexagonal Architecture module or slice    | `references/architecture-style-hexagonal.md` | `references/architecture-style-hexagonal-examples.md` | `references/architecture-style-hexagonal-boundaries.md` |
 | Clean Architecture module                 | `references/architecture-style-clean.md`     | `references/architecture-style-clean-examples.md`     | `references/architecture-style-clean-boundaries.md`     |
 
 - State the modules, the style, and the deciding signal in one sentence.

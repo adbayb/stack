@@ -8,7 +8,7 @@ A folder alone is only a convention. Encode these rules in lint, package tooling
 
 1. A module imports no other module.
 2. A feature slice imports only the entity slices of its module, through their entry point; an entity slice imports no slice.
-3. A host imports only entry points: of modules, or of slices in a flattened project. A flattened hexagonal module has no entry point of its own, so its host imports `hexagon/index.ts` and the adapter files. A Clean Architecture unit that serves HTTP has a second entry point, `server.ts`, and its HTTP host imports only that one.
+3. A host imports only entry points: of modules, or of slices in a flattened project. A flattened Hexagonal Architecture module has no entry point of its own, so its host imports `hexagon/index.ts` and the adapter files. A Clean Architecture unit that serves HTTP has a second entry point, `server.ts`, and its HTTP host imports only that one.
 4. Nothing imports `hosts/`.
 5. A shared slice is imported only through its own `index.ts`. A module imports no other module except through an allowed shared slice, and a hexagon imports no shared technology helper.
 
@@ -50,7 +50,7 @@ const hostOverride = restrictImports(
 );
 ```
 
-In a flattened project, drop the `modules/<module>/` segment and let hosts import `!../../<slice>`. Register each new module, entity slice, and shared slice, extend the patterns before adding subfolders to a flat slice, and prove each new rule with an allowed and a forbidden sample (for a shared slice: an allowed shared import passes, cross-module and cross-feature imports still fail). Hexagonal and Clean Architecture add their own checks on top.
+In a flattened project, drop the `modules/<module>/` segment and let hosts import `!../../<slice>`. Register each new module, entity slice, and shared slice, extend the patterns before adding subfolders to a flat slice, and prove each new rule with an allowed and a forbidden sample (for a shared slice: an allowed shared import passes, cross-module and cross-feature imports still fail). Hexagonal Architecture and Clean Architecture add their own checks on top.
 
 ## Grow or shrink
 

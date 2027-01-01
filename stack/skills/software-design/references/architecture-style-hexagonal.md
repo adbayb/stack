@@ -1,6 +1,6 @@
-# Architecture Style: Hexagonal
+# Architecture Style: Hexagonal Architecture
 
-Ports and adapters around an application core, following the reference implementation (Resources; a TypeScript and React catalog: browse products, toggle bookmarks, list bookmarks). It applies Cockburn's pattern with Garrido de Paz's development sequence. Goal: drivers use the application without real devices, so test cases are the first drivers and the hexagon is done when it passes with test doubles. Names and files below are TypeScript; apply the target language's conventions (`code-style.md`). Worked bookmark and catalog modules, contract tests, and host composition: `architecture-style-hexagonal-examples.md`. Load it only when building the first hexagonal module or slice or when a worked example is needed. This reference is exempt from the line budget: keep it exhaustive.
+Ports and adapters around an application core, following the reference implementation (Resources; a TypeScript and React catalog: browse products, toggle bookmarks, list bookmarks). It applies Cockburn's pattern with Garrido de Paz's development sequence. Goal: drivers use the application without real devices, so test cases are the first drivers and the hexagon is done when it passes with test doubles. Names and files below are TypeScript; apply the target language's conventions (`code-style.md`). Worked bookmark and catalog modules, contract tests, and host composition: `architecture-style-hexagonal-examples.md`. Load it only when building the first Hexagonal Architecture module or slice or when a worked example is needed. This reference is exempt from the line budget: keep it exhaustive.
 
 `architecture-modules-and-slices.md` owns modules, slices, hosts, and how they interact. This file owns the inside of one hexagon.
 
@@ -62,7 +62,7 @@ src/
 ```text
 <unit>/                                               # src/ or src/modules/<module>/
 ├── get-products/                                     # flat: transaction script
-└── quote-price/                                      # hexagonal: rules and two tax providers
+└── quote-price/                                      # Hexagonal Architecture: rules and two tax providers
     ├── index.ts
     ├── hexagon/
     └── adapters/

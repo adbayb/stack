@@ -1,4 +1,4 @@
-# Architecture Style: Hexagonal Examples
+# Architecture Style: Hexagonal Architecture Examples
 
 Worked examples for `architecture-style-hexagonal.md`. Load this file only when building the first slice of this style or when a worked example is needed; the core reference rules suffice for edits inside an existing slice.
 
@@ -354,11 +354,11 @@ The pattern requires neither. The reference uses classes for entities, use cases
 | Substitution     | Inject an instance implementing the port                                                 | Inject an object implementing the same port                                      |
 | Trade-off        | Named instances and explicit roles; care with method `this` when a method is handed over | Less class syntax and no `this`; closure state and factory use must remain clear |
 
-## Hexagonal versus Clean Architecture
+## Hexagonal Architecture versus Clean Architecture
 
 Both keep source imports pointing inward, with the inside owning contracts that the outside implements. `architecture-style-selection.md` owns the choice.
 
-| Hexagonal                                           | Clean Architecture (`architecture-style-clean.md`)   |
+| Hexagonal Architecture                              | Clean Architecture (`architecture-style-clean.md`)   |
 | --------------------------------------------------- | ---------------------------------------------------- |
 | `domain/`                                           | `entities/` in an entity slice                       |
 | Use case (`GetProducts`)                            | Interactor (`GetProductsInteractor`)                 |

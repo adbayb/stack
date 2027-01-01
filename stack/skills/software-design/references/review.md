@@ -45,7 +45,7 @@ Send the full report below, scores included, as its own message before the first
     3. Reduce coupling using `design-principles.md`.
     4. Extract responsibilities (SRP).
     5. Replace repeated type switches with Strategy only for a present violation.
-    6. Insert ports/adapters at I/O edges only for a present violation (hexagonal/clean modules; flat slices exempt).
+    6. Insert ports/adapters at I/O edges only for a present violation (Hexagonal Architecture and Clean Architecture modules; flat slices exempt).
     7. Rename for intent.
     8. Clean naming/comments using `code-style.md`.
 - One responsibility per change. Use the mapped rule reference for mechanics, and load `design-patterns.md` before introducing a named pattern; the fix order is audit policy, not a new design rule.

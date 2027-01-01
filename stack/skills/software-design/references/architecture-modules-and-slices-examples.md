@@ -27,7 +27,7 @@ export { GetProductsView } from "./get-products";
 
 The catalog view declares the `actionSlot` prop and knows no bookmark. The host creates the bookmark store once, fills the slots with `ToggleBookmarkButton`, and mounts `Main` under `StrictMode` behind a root-element guard; the full host code is in `architecture-style-flat-examples.md` (Transaction script) and `architecture-style-hexagonal-examples.md`.
 
-When a module needs behavior from another, the consumer declares what it needs in its own words, and the host connects both. In a hexagonal or Clean Architecture module, the function type becomes a driven port or a gateway boundary; the rest is the same.
+When a module needs behavior from another, the consumer declares what it needs in its own words, and the host connects both. In a Hexagonal Architecture or Clean Architecture module, the function type becomes a driven port or a gateway boundary; the rest is the same.
 
 ```ts
 // modules/checkout/place-order/place-order.ts: knows nothing about pricing
@@ -51,4 +51,4 @@ export const getUnitPrice: GetUnitPrice = async (productId) => {
 
 `checkout` exports `GetUnitPrice` from its `index.ts` for the host. Test `placeOrder` with a fake, and the adapter against the real `quotePrice`, so a change in `pricing` fails there.
 
-If `catalog` later becomes hexagonal, its `index.ts` also exports a use case and an adapter, `hosts/web/index.tsx` builds them, and `bookmark` does not change.
+If `catalog` later becomes a Hexagonal Architecture module, its `index.ts` also exports a use case and an adapter, `hosts/web/index.tsx` builds them, and `bookmark` does not change.

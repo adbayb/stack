@@ -1,4 +1,4 @@
-# Architecture Style: Hexagonal Boundaries
+# Architecture Style: Hexagonal Architecture Boundaries
 
 How to check the dependency table of `architecture-style-hexagonal.md` in tooling, on top of the module and slice checks of `architecture-boundaries-and-growth.md`. Load it when creating the first hexagon, or when adding a layer, driver folder, or entry point to one; add or update the checks in the same change. Names and files below are TypeScript; apply the target language's conventions (`code-style.md`). The reference combines two checks.
 
@@ -21,7 +21,7 @@ The reference test proves the forbidden cases in every parser-accepted syntax fo
 
 `no-restricted-globals` on `**/src/modules/*/hexagon/**/*.{ts,tsx}` rejects `crypto`, `document`, `EventSource`, `fetch`, `globalThis`, `history`, `indexedDB`, `localStorage`, `location`, `navigator`, `process`, `sessionStorage`, `WebSocket`, `window`, and `XMLHttpRequest`. `Date` and `Math.random` need a review or an extra rule. The reference also disables `typescript/require-await` only for in-memory adapters (`**/adapters/memory/*.ts`) and test files, where the port signature forces `async` without an await.
 
-For a flattened project or a single hexagonal slice, change the path patterns in both checks: a lint glob that matches nothing stops applying silently. Only the host rule differs, as stated in rule 1. The checks cover paths, not behavior.
+For a flattened project or a single Hexagonal Architecture slice, change the path patterns in both checks: a lint glob that matches nothing stops applying silently. Only the host rule differs, as stated in rule 1. The checks cover paths, not behavior.
 
 ## Resources
 

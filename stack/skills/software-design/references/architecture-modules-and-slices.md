@@ -56,14 +56,14 @@ src/
 
 The same two layouts for each inner style:
 
-| Inner style               | One module                                              | Two modules or more                                                      |
-| ------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Flat                      | `src/<slice>/`                                          | `src/modules/<module>/<slice>/`                                          |
-| Hexagonal module          | `src/{hexagon,adapters}/`                               | `src/modules/<module>/{hexagon,adapters}/`                               |
-| Hexagonal slice           | `src/<slice>/{hexagon,adapters}/`                       | `src/modules/<module>/<slice>/{hexagon,adapters}/`                       |
-| Clean Architecture module | `src/<slice>/{entities,use-cases,adapters,frameworks}/` | `src/modules/<module>/<slice>/{entities,use-cases,adapters,frameworks}/` |
+| Inner style                   | One module                                              | Two modules or more                                                      |
+| ----------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Flat                          | `src/<slice>/`                                          | `src/modules/<module>/<slice>/`                                          |
+| Hexagonal Architecture module | `src/{hexagon,adapters}/`                               | `src/modules/<module>/{hexagon,adapters}/`                               |
+| Hexagonal Architecture slice  | `src/<slice>/{hexagon,adapters}/`                       | `src/modules/<module>/<slice>/{hexagon,adapters}/`                       |
+| Clean Architecture module     | `src/<slice>/{entities,use-cases,adapters,frameworks}/` | `src/modules/<module>/<slice>/{entities,use-cases,adapters,frameworks}/` |
 
-In a hexagonal module, slices are not folders: a feature slice is a driver port, its use case, and its view, which share one verb phrase, and the module's `domain/` plays the role of the entity slice. Clean Architecture adds its shared kernel in `src/shared/`.
+In a Hexagonal Architecture module, slices are not folders: a feature slice is a driver port, its use case, and its view, which share one verb phrase, and the module's `domain/` plays the role of the entity slice. Clean Architecture adds its shared kernel in `src/shared/`.
 
 Modules, slices, and layers (or components, or a hexagon) are levels of organization, not interchangeable names. Each level groups code differently, answers a different question, and has its own dependency rule. The rules do not substitute for each other: a slice can respect Clean Architecture layer direction while importing a sibling slice, and an independent slice can break layer direction. Give each level one composition mechanism: modules through the host, slices through entity slices, and layers through inner-owned contracts.
 
@@ -123,7 +123,7 @@ Prefer the first pattern that works. The patterns are the same for every inner s
 
 | Need                                        | Pattern                                                                                                                                         | Cost                                              |
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| Share a model or state inside a module      | Entity slice (the `domain/` and driven ports in a hexagonal module)                                                                             | A contract that must stay small                   |
+| Share a model or state inside a module      | Entity slice (the `domain/` and driven ports in a Hexagonal Architecture module)                                                                | A contract that must stay small                   |
 | Place one unit's UI in another              | Slot prop (`actionSlot`) declared by the consumer, filled by the host                                                                           | Wiring repeated per host                          |
 | Call behavior of another module             | Consumer-owned driven port (or function parameter), implemented by a host-owned adapter wired to the provider public API and filled by the host | One more contract to map                          |
 | Move data between modules                   | Mapping at the host                                                                                                                             | The host knows a little of both                   |
@@ -139,7 +139,7 @@ Prefer the first pattern that works. The patterns are the same for every inner s
 
 ## Shared code
 
-- Outside Clean Architecture's layered kernel, there is no cross-module `shared/` folder by default. Keep code in its owning slice or module until the sharing threshold (`design-principles.md`) is met; some duplication is cheaper than coordinating a premature abstraction. Inside a module, share a model or state through the entity slice (flat), the `domain/` and ports (hexagonal module), or the entity slice contract (Clean Architecture).
+- Outside Clean Architecture's layered kernel, there is no cross-module `shared/` folder by default. Keep code in its owning slice or module until the sharing threshold (`design-principles.md`) is met; some duplication is cheaper than coordinating a premature abstraction. Inside a module, share a model or state through the entity slice (flat), the `domain/` and ports (Hexagonal Architecture module), or the entity slice contract (Clean Architecture).
 - Cross-module sharing is only for a stable, domain-independent primitive with identical semantics for every consumer, such as a small pure formatting or validation function. Low update frequency reduces coordination; it does not remove coupling. Agree on one owner and test the consumers when its contract changes.
 - Avoid a catch-all utility module or a single shared barrel, shared mutable state, and a business model whose meaning differs between modules. An intentionally shared domain model is a separate shared-kernel decision that requires coordination between its owners.
 - Place a cross-module primitive in `src/shared/<slice>/`, alongside `modules/` and `hosts/`. Name the slice with a singular noun or noun phrase in kebab-case (for example `text-normalization`), expose its supported API through its own `index.ts`, and keep unrelated primitives in separate shared slices. A shared slice is a grouping of shared code, not another hexagon, feature slice, or Clean Architecture layer stack.

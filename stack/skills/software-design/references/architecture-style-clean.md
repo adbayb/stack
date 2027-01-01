@@ -61,7 +61,7 @@ src/
 └── architecture.test.ts
 ```
 
-Tests sit next to the file they exercise. The kernel serves the Clean Architecture modules: a flat or hexagonal neighbor does not have to use it.
+Tests sit next to the file they exercise. The kernel serves the Clean Architecture modules: a flat or Hexagonal Architecture neighbor does not have to use it.
 
 ## Slice kinds
 
