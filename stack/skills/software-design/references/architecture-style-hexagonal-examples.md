@@ -1,13 +1,13 @@
 # Architecture Style: Hexagonal Architecture Examples
 
-Worked examples for `architecture-style-hexagonal.md`. Load this file only when building the first slice of this style or when a worked example is needed; the core reference rules suffice for edits inside an existing slice.
+Worked examples for `architecture-style-hexagonal.md`. Load this file only when building the first slice of this style or when a worked example is needed; the core reference rules suffice for edits inside an existing slice. The capitalized label in each file comment names its role in the style.
 
 ## Example
 
 The `bookmark` module:
 
 ```ts
-// hexagon/domain/bookmark.ts
+// modules/bookmark/hexagon/domain/bookmark.ts: ENTITY: always valid, holds the rules of one bookmark
 export class Bookmark {
 	public readonly id: string;
 
@@ -27,7 +27,7 @@ export class Bookmark {
 	}
 }
 
-// hexagon/ports/driver/toggle-bookmark.ts: plain data only
+// modules/bookmark/hexagon/ports/driver/toggle-bookmark.ts: DRIVER PORT: what a driver can ask, plain data only
 /** Adds an absent bookmark or removes an existing one. */
 export type ToggleBookmarkPort = {
 	toggleBookmark: (input: ToggleBookmarkInput) => Promise<void>;
@@ -35,7 +35,7 @@ export type ToggleBookmarkPort = {
 
 type ToggleBookmarkInput = { id: string; title: string };
 
-// hexagon/ports/driven/bookmark-store.ts: exchanges entities, documents semantics
+// modules/bookmark/hexagon/ports/driven/bookmark-store.ts: DRIVEN PORT: what the hexagon needs, exchanges entities, documents semantics
 /** Stores at most one bookmark per product. */
 export type BookmarkStorePort = {
 	/** Adds a bookmark, replacing any bookmark with the same id. */
@@ -46,7 +46,7 @@ export type BookmarkStorePort = {
 	remove: (id: string) => Promise<void>;
 };
 
-// hexagon/use-cases/toggle-bookmark.ts
+// modules/bookmark/hexagon/use-cases/toggle-bookmark.ts: USE CASE: implements the driver port, calls the driven port
 export class ToggleBookmark implements ToggleBookmarkPort {
 	private readonly bookmarkStore: BookmarkStorePort;
 
@@ -70,7 +70,7 @@ export class ToggleBookmark implements ToggleBookmarkPort {
 	}
 }
 
-// hexagon/index.ts: what adapters and the module entry point can use
+// modules/bookmark/hexagon/index.ts: ENTRY POINT (hexagon): what adapters and the module entry point can use
 export type { Bookmark } from "./domain/bookmark";
 export type { BookmarkStorePort } from "./ports/driven/bookmark-store";
 export type { GetBookmarksPort } from "./ports/driver/get-bookmarks";
@@ -78,7 +78,7 @@ export type { ToggleBookmarkPort } from "./ports/driver/toggle-bookmark";
 export { GetBookmarks } from "./use-cases/get-bookmarks";
 export { ToggleBookmark } from "./use-cases/toggle-bookmark";
 
-// index.ts: what hosts can use, no port or entity
+// modules/bookmark/index.ts: ENTRY POINT (module): what hosts can use, no port or entity
 export { MemoryBookmarkStoreAdapter } from "./adapters/memory/memory-bookmark-store";
 export { BookmarkButton } from "./adapters/web/bookmark-button";
 export { BookmarksProvider } from "./adapters/web/bookmarks-provider";
@@ -89,7 +89,7 @@ export { GetBookmarks, ToggleBookmark } from "./hexagon";
 Its tests: one contract for every store, then the isolated hexagon (S2).
 
 ```ts
-// hexagon/ports/driven/bookmark-store.contract.ts
+// modules/bookmark/hexagon/ports/driven/bookmark-store.contract.ts: PORT CONTRACT TEST: the semantics every implementation shares
 const summarizeAll = async (store: BookmarkStorePort) =>
 	(await store.getBookmarks()).map((bookmark) => bookmark.summarize());
 
@@ -108,14 +108,14 @@ export const testBookmarkStoreContract = async (store: BookmarkStorePort) => {
 	await expect(summarizeAll(store)).resolves.toStrictEqual([{ id: "2", title: "Lamp" }]);
 };
 
-// adapters/memory/memory-bookmark-store.test.ts
+// modules/bookmark/adapters/memory/memory-bookmark-store.test.ts: TEST (driven adapter): runs the contract on the real adapter
 test("should satisfy the bookmark store contract", async () => {
 	await expect(
 		testBookmarkStoreContract(new MemoryBookmarkStoreAdapter()),
 	).resolves.toBeUndefined();
 });
 
-// hexagon/use-cases/toggle-bookmark.test.ts: BookmarkStoreDouble implements BookmarkStorePort
+// modules/bookmark/hexagon/use-cases/toggle-bookmark.test.ts: TEST (use case): BookmarkStoreDouble, the TEST DOUBLE, implements BookmarkStorePort
 test("should use a double that satisfies the bookmark store contract", async () => {
 	await expect(testBookmarkStoreContract(new BookmarkStoreDouble())).resolves.toBeUndefined();
 });
@@ -135,7 +135,7 @@ test("should add and remove a bookmark visible through the other driver port", a
 The `catalog` module, with an external service that can fail:
 
 ```ts
-// hexagon/domain/product-catalog-unavailable-error.ts
+// modules/catalog/hexagon/domain/product-catalog-unavailable-error.ts: DOMAIN ERROR: names a failure in the words of the domain
 export class ProductCatalogUnavailableError extends Error {
 	public override readonly name = "ProductCatalogUnavailableError";
 
@@ -144,13 +144,13 @@ export class ProductCatalogUnavailableError extends Error {
 	}
 }
 
-// hexagon/ports/driven/product-directory.ts
+// modules/catalog/hexagon/ports/driven/product-directory.ts: DRIVEN PORT: promises the domain error, hides the service
 export type ProductDirectoryPort = {
 	/** Rejects with `ProductCatalogUnavailableError` when products cannot be provided. */
 	getProducts: () => Promise<readonly Product[]>;
 };
 
-// hexagon/ports/driver/get-products.ts
+// modules/catalog/hexagon/ports/driver/get-products.ts: DRIVER PORT: plain data in and out
 /** Searches products and optionally sorts them by price. */
 export type GetProductsPort = {
 	/** Rejects with `ProductCatalogUnavailableError` when the catalog cannot be read. */
@@ -171,7 +171,7 @@ type GetProductsOutput = readonly {
 	thumbnail: string;
 }[];
 
-// hexagon/use-cases/get-products.ts: search and sort live here, `matches` in the entity
+// modules/catalog/hexagon/use-cases/get-products.ts: USE CASE: search and sort live here, `matches` in the entity
 export class GetProducts implements GetProductsPort {
 	private readonly productDirectory: ProductDirectoryPort;
 
@@ -197,7 +197,7 @@ export class GetProducts implements GetProductsPort {
 	}
 }
 
-// adapters/dummy-json/dummy-json-product-directory.ts
+// modules/catalog/adapters/dummy-json/dummy-json-product-directory.ts: DRIVEN ADAPTER: does the I/O, validates the payload, translates failures
 import { Product, ProductCatalogUnavailableError } from "../../hexagon";
 import type { ProductDirectoryPort } from "../../hexagon";
 
@@ -274,7 +274,7 @@ export class DummyJsonProductDirectoryAdapter implements ProductDirectoryPort {
 ```
 
 ```tsx
-// adapters/web/get-products-view.tsx: driver adapter, typed by the driver port only
+// modules/catalog/adapters/web/get-products-view.tsx: VIEW (driver adapter): typed by the driver port only
 type GetProductsViewProps = {
 	readonly actionSlot: (product: Pick<Product, "id" | "title">) => ReactNode;
 	readonly getProducts: GetProductsPort;
@@ -329,7 +329,7 @@ export const GetProductsView = ({ actionSlot, getProducts }: GetProductsViewProp
 	// each card shows actionSlot({ id, title })
 };
 
-// hosts/web/index.tsx: composition root, the only file that knows both modules
+// hosts/web/index.tsx: COMPOSITION ROOT: the only file that knows both modules
 const productDirectory = new DummyJsonProductDirectoryAdapter(globalThis.fetch.bind(globalThis));
 const bookmarkStore = new MemoryBookmarkStoreAdapter(); // shared by both bookmark use cases
 
@@ -357,7 +357,7 @@ createRoot(root).render(
 A second driver calls the same port; the hexagon does not change.
 
 ```ts
-// adapters/http/get-products-route.ts: parses, calls the driver port, maps to a status
+// modules/catalog/adapters/http/get-products-route.ts: ROUTE (driver adapter): parses, calls the driver port, maps to a status
 type Sort = Parameters<GetProductsPort["getProducts"]>[0]["sort"];
 
 const MAX_QUERY_LENGTH = 100; // longer than any product title, short enough to reject abuse
@@ -394,7 +394,7 @@ export class GetProductsRoute {
 	}
 }
 
-// hosts/http/index.ts: same wiring as the web host, another driver
+// hosts/http/index.ts: COMPOSITION ROOT: same wiring as the web host, another driver
 const productDirectory = new DummyJsonProductDirectoryAdapter(globalThis.fetch.bind(globalThis));
 const getProductsRoute = new GetProductsRoute(new GetProducts(productDirectory));
 
@@ -440,6 +440,7 @@ Both keep source imports pointing inward, with the inside owning contracts that 
 The same ports with factories instead of classes:
 
 ```ts
+// USE CASE: the factory receives the driven port and returns the driver port
 const createGetBookmarks = (bookmarkStore: BookmarkStorePort): GetBookmarksPort => ({
 	async getBookmarks() {
 		const bookmarks = await bookmarkStore.getBookmarks();
@@ -448,7 +449,7 @@ const createGetBookmarks = (bookmarkStore: BookmarkStorePort): GetBookmarksPort 
 	},
 });
 
-// Each call creates a separate store; the host calls this once and shares the port.
+// DRIVEN ADAPTER: each call creates a separate store; the host calls this once and shares the port.
 const createMemoryBookmarkStore = (): BookmarkStorePort => {
 	let bookmarks: readonly Bookmark[] = [];
 

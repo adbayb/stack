@@ -1,13 +1,13 @@
 # Architecture Style: Clean Architecture Examples
 
-Worked examples for `architecture-style-clean.md`. Load this file only when building the first slice of this style or when a worked example is needed; the core reference rules suffice for edits inside an existing slice.
+Worked examples for `architecture-style-clean.md`. Load this file only when building the first slice of this style or when a worked example is needed; the core reference rules suffice for edits inside an existing slice. The capitalized label in each file comment names its role in the style.
 
 ## Shared kernel contracts
 
 Building blocks extend these base classes, which own the constructor: each block receives exactly the dependencies its type arguments fix.
 
 ```ts
-// shared/entities
+// shared/entities: SHARED KERNEL (entities): errors, results, and the entity and value object bases
 export type AnyInput = any; // escape hatch for generic constraints only
 export type AnyRecord = object;
 
@@ -27,7 +27,7 @@ export class DomainError extends Error {
 	}
 }
 
-// result.ts: every failure carries a DomainError
+// shared/entities/result.ts: every failure carries a DomainError
 export type Result<Success> = BaseResult<Success, DomainError>; // from "@open-vanilla/result"
 export { failure, match, success, unwrap } from "@open-vanilla/result";
 
@@ -78,7 +78,7 @@ export type Mapper<Input, Output> = (input: Input) => Output;
 // Value objects, each returning a Result: IdValueObject.create(id),
 // CreatedAtValueObject.create(isoDate), PriceValueObject.create(price)
 
-// shared/use-cases
+// shared/use-cases: SHARED KERNEL (use cases): input and output boundaries, and the interactor base
 export type DataTransferObject<SuccessInput, FailureInput> =
 	| { payload: FailureInput; type: "failure" }
 	| { payload: SuccessInput; type: "success" };
@@ -116,7 +116,7 @@ export abstract class UseCaseInteractor<
 	public abstract execute(input: InputData): Promise<void>;
 }
 
-// shared/adapters
+// shared/adapters: SHARED KERNEL (adapters): controller, presenter, and entity gateway bases
 export type ViewModel<Success = unknown, Failure extends string = string> = DataTransferObject<
 	Success,
 	Failure
@@ -176,7 +176,7 @@ export abstract class EntityGateway<DataSource extends AnyRecord, Dto> {
 	protected abstract toEntity(input: Dto): Result<Entity>;
 }
 
-// shared/frameworks/data-sources
+// shared/frameworks/data-sources: SHARED KERNEL (frameworks): the network data source base
 // abstract class NetworkDataSource<Dto>
 //   constructor(baseUrl), protected client { delete, get, post, put } returning
 //   Promise<Result<unknown>>; payloads carry an optional token (sent as a Bearer
@@ -185,7 +185,7 @@ export abstract class EntityGateway<DataSource extends AnyRecord, Dto> {
 //   fetches become failure(new DomainError("unavailable", ..., { cause }))
 //   protected abstract toDto(input: unknown): Result<Dto>: validates before mapping
 
-// shared/frameworks/react
+// shared/frameworks/react: SHARED KERNEL (frameworks): the hook type and dependency injection
 export type Hook<C extends Controller<AnyInput>, VM extends ViewModel | ViewModel[]> = () => {
 	controller: C;
 	viewModel: VM;
@@ -201,7 +201,7 @@ Create a primitive only when a slice uses it, and reuse one before writing a loc
 Entity slice:
 
 ```ts
-// product/entities/product-entity.ts
+// modules/catalog/product/entities/product-entity.ts: ENTITY: validated on creation, with the gateway boundary it is loaded through
 import {
 	CreatedAtValueObject,
 	Entity,
@@ -212,6 +212,7 @@ import {
 } from "../../../../shared/entities";
 import type { EntityGatewayBoundary, Result } from "../../../../shared/entities";
 
+// ENTITY GATEWAY BOUNDARY: what the use cases need, implemented by the entity gateway
 export type ProductEntityGatewayBoundary = EntityGatewayBoundary<{
 	getMany: () => Promise<Result<ProductEntity>[]>;
 }>;
@@ -301,7 +302,8 @@ export class ProductEntity extends Entity<ProductEntityAttributes> {
 	}
 }
 
-// product/adapters/product-entity-gateway.ts
+// modules/catalog/product/adapters/product-entity-gateway.ts: ENTITY GATEWAY: turns data source records into entities
+// DATA SOURCE BOUNDARY: what the gateway needs, implemented by the data source
 export type ProductDataSourceBoundary = DataSourceBoundary<ProductDataSourceBoundaryDto, "getMany">;
 export type ProductDataSourceBoundaryDto = ProductEntityInput;
 
@@ -322,7 +324,7 @@ export class ProductEntityGateway
 	}
 }
 
-// product/frameworks/data-sources/dummy-json-product-data-source.ts
+// modules/catalog/product/frameworks/data-sources/dummy-json-product-data-source.ts: DATA SOURCE: does the I/O, validates the payload, knows no entity
 export class DummyJsonProductDataSource
 	extends NetworkDataSource<ProductDataSourceBoundaryDto>
 	implements ProductDataSourceBoundary
@@ -367,7 +369,7 @@ export class DummyJsonProductDataSource
 ```
 
 ```tsx
-// product/frameworks/react/product-entity-gateway-provider.tsx
+// modules/catalog/product/frameworks/react/product-entity-gateway-provider.tsx: GATEWAY PROVIDER: builds the gateway and shares it with the hooks
 const { DependencyInjection, useDependencyInjection } =
 	createDependencyInjection<ProductEntityGatewayBoundary>();
 
@@ -386,12 +388,13 @@ export const useProductEntityGateway = useDependencyInjection;
 Feature slice:
 
 ```ts
-// get-products/use-cases/get-products-use-case.ts
+// modules/catalog/get-products/use-cases/get-products-use-case.ts: USE CASE: owns the search, the sort, and the request order; displays nothing itself
 import type {
 	ProductEntity,
 	ProductEntityGatewayBoundary,
 } from "../../product/entities/product-entity";
 
+// INPUT AND OUTPUT DATA: plain data crossing the use case boundaries, never an entity
 export type GetProductsInputData = UseCaseInputData<{
 	query: string;
 	sort: "ascending" | "default" | "descending";
@@ -412,6 +415,7 @@ export type GetProductsOutputData = UseCaseOutputData<
 	| { status: "pending" }
 >;
 
+// INTERACTOR: implements the use case
 export class GetProductsInteractor extends UseCaseInteractor<
 	GetProductsInputData,
 	GetProductsOutputData,
@@ -486,14 +490,14 @@ export class GetProductsInteractor extends UseCaseInteractor<
 	}
 }
 
-// get-products/adapters/get-products-controller.ts: the reference also debounces a changed query here
+// modules/catalog/get-products/adapters/get-products-controller.ts: CONTROLLER: forwards the input to the use case; the reference also debounces a changed query here
 export class GetProductsController extends Controller<GetProductsInputData> {
 	public async execute(input: GetProductsInputData) {
 		await this.useCase.execute(input);
 	}
 }
 
-// get-products/adapters/get-products-view-model.ts
+// modules/catalog/get-products/adapters/get-products-view-model.ts: VIEW MODEL: what the view displays, already formatted
 export type GetProductsViewModel = ViewModel<{
 	errors: string[];
 	isLoading: boolean; // the previous products stay displayed meanwhile
@@ -508,7 +512,7 @@ export type GetProductsViewModel = ViewModel<{
 	}[];
 }>;
 
-// get-products/adapters/get-products-presenter.ts
+// modules/catalog/get-products/adapters/get-products-presenter.ts: PRESENTER: turns output data into the view model, decides no business rule
 
 type SettledViewModel = Omit<
 	Extract<GetProductsViewModel, { type: "success" }>["payload"],
@@ -572,7 +576,7 @@ type SettledPayload = Extract<
 	{ status: "settled" }
 >;
 
-// get-products/frameworks/react/use-get-products.ts: wiring only
+// modules/catalog/get-products/frameworks/react/use-get-products.ts: HOOK: wiring only
 export const useGetProducts: Hook<GetProductsController, GetProductsViewModel> = () => {
 	const { entityGateway } = useProductEntityGateway(); // from "../../../product"
 	const [viewModel, setViewModel] = useState<GetProductsViewModel>({
@@ -591,7 +595,7 @@ export const useGetProducts: Hook<GetProductsController, GetProductsViewModel> =
 ```
 
 ```tsx
-// get-products/frameworks/react/get-products-view.tsx
+// modules/catalog/get-products/frameworks/react/get-products-view.tsx: VIEW: calls the controller and renders the view model
 export const GetProductsView = ({ actionSlot }: GetProductsViewProps) => {
 	const { controller, viewModel } = useGetProducts();
 	const [query, setQuery] = useState("");
@@ -610,7 +614,7 @@ export const GetProductsView = ({ actionSlot }: GetProductsViewProps) => {
 Use case that stays in sync with changes made by other slices:
 
 ```ts
-// view-bookmarks/use-cases/view-bookmarks-use-case.ts
+// modules/bookmark/view-bookmarks/use-cases/view-bookmarks-use-case.ts: USE CASE: presents again on every change, until disposed
 export class ViewBookmarksInteractor extends UseCaseInteractor<
 	ViewBookmarksInputData,
 	ViewBookmarksOutputData,
@@ -661,18 +665,18 @@ export class ViewBookmarksInteractor extends UseCaseInteractor<
 Entry points and host:
 
 ```tsx
-// product/index.ts
+// modules/catalog/product/index.ts: ENTRY POINT (entity slice)
 export type { ProductEntity, ProductEntityGatewayBoundary } from "./entities/product-entity";
 export {
 	ProductEntityGatewayProvider,
 	useProductEntityGateway,
 } from "./frameworks/react/product-entity-gateway-provider";
 
-// modules/catalog/index.ts
+// modules/catalog/index.ts: ENTRY POINT (module)
 export { GetProductsView } from "./get-products";
 export { ProductEntityGatewayProvider } from "./product";
 
-// hosts/web/main.tsx: composes modules that do not know each other
+// hosts/web/main.tsx: HOST: composes modules that do not know each other
 export const Main = () => (
 	<BookmarkEntityGatewayProvider>
 		<BookmarksView actionSlot={renderBookmarkAction} />
@@ -697,7 +701,7 @@ Runtime flow (not source dependencies): view, controller, interactor, gateway, d
 The reference has no HTTP driver; this one extends it in the same class style. The entity, use case, controller, and presenter stay unchanged; `architecture-style-clean.md` (Frameworks) owns where the route and its entry point live.
 
 ```ts
-// get-products/frameworks/http/get-products-route.ts: replaces the hook and the view
+// modules/catalog/get-products/frameworks/http/get-products-route.ts: ROUTE: replaces the hook and the view
 const MAX_QUERY_LENGTH = 100; // longer than any search a person types, short enough to reject abuse
 
 export class GetProductsRoute {
@@ -747,18 +751,18 @@ export class GetProductsRoute {
 	}
 }
 
-// product/index.ts: added to the provider and hook
+// modules/catalog/product/index.ts: ENTRY POINT (entity slice): added to the provider and hook
 export { ProductEntityGateway } from "./adapters/product-entity-gateway";
 export { DummyJsonProductDataSource } from "./frameworks/data-sources/dummy-json-product-data-source";
 
-// get-products/index.ts: added to the view
+// modules/catalog/get-products/index.ts: ENTRY POINT (feature slice): added to the view
 export { GetProductsRoute } from "./frameworks/http/get-products-route";
 
-// modules/catalog/index.ts: added to the views and providers
+// modules/catalog/index.ts: ENTRY POINT (module): added to the views and providers
 export { GetProductsRoute } from "./get-products";
 export { DummyJsonProductDataSource, ProductEntityGateway } from "./product";
 
-// hosts/http/index.ts: one gateway per host, shared by every request
+// hosts/http/index.ts: HOST: one gateway per host, shared by every request
 import {
 	DummyJsonProductDataSource,
 	GetProductsRoute,
