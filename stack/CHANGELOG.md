@@ -1,5 +1,11 @@
 # @adbayb/stack
 
+## 3.12.0
+
+### Minor Changes
+
+- [`f4a0094`](https://github.com/adbayb/stack/commit/f4a0094464679a7c203ac75c6bce8fe5bcca04a3) Thanks [@adbayb](https://github.com/adbayb)! - Update dependencies including oxlint, oxfmt, eslint-plugin-perfectionist, and turbo.
+
 ## 3.11.1
 
 ### Patch Changes
