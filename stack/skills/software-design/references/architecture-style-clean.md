@@ -168,7 +168,7 @@ Full signatures: `architecture-style-clean-examples.md` (Shared kernel contracts
 - Every failure is a `Result` carrying a `DomainError` with code `invalid` or `unavailable`; presenters translate the code and the technical message never reaches the view.
 - `UseCaseInteractor` owns the constructor (entity gateway plus presenter of the output data), an abstract `execute`, and a default `dispose`.
 - `Controller` owns its constructor (the use case input boundary); `Presenter` owns its constructor (the view-model change handler) and provides `formatFailure`; `EntityGateway` owns its constructor (the data source boundary) and requires the protected `toEntity` mapper.
-- `DataSourceBoundary<Dto, Operation>` picks only the operations a gateway calls (`create`, `delete`, `read`, `readMany`, `subscribe`). `NetworkDataSource` sends an optional Bearer token and a JSON body, treats 204 and 205 as empty success, and turns non-2xx responses, malformed JSON, and rejected fetches into an `unavailable` failure with the cause kept; subclasses implement `toDto` over `unknown`.
+- `DataSourceBoundary<Dto, Operation>` picks only the operations a gateway calls (`create`, `remove`, `get`, `getMany`, `subscribe`). `NetworkDataSource` sends an optional Bearer token and a JSON body, treats 204 and 205 as empty success, and turns non-2xx responses, malformed JSON, and rejected fetches into an `unavailable` failure with the cause kept; subclasses implement `toDto` over `unknown`.
 - `createDependencyInjection<Gateway>()` creates one React context per call and its hook throws outside the provider; `Hook` returns `{ controller, viewModel }`.
 
 ## Recipe

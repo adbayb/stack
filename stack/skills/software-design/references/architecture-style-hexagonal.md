@@ -223,7 +223,7 @@ The pattern requires neither. The reference uses classes for entities, use cases
 ```ts
 const createGetBookmarks = (bookmarkStore: BookmarkStorePort): GetBookmarksPort => ({
 	async getBookmarks() {
-		const bookmarks = await bookmarkStore.findAll();
+		const bookmarks = await bookmarkStore.getBookmarks();
 
 		return bookmarks.map((bookmark) => bookmark.summarize());
 	},
@@ -237,7 +237,7 @@ const createMemoryBookmarkStore = (): BookmarkStorePort => {
 		async create(bookmark) {
 			bookmarks = [...bookmarks.filter((current) => current.id !== bookmark.id), bookmark];
 		},
-		async findAll() {
+		async getBookmarks() {
 			return [...bookmarks];
 		},
 		async remove(id) {

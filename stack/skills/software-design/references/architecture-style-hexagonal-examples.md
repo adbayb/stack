@@ -40,8 +40,8 @@ type ToggleBookmarkInput = { id: string; title: string };
 export type BookmarkStorePort = {
 	/** Adds a bookmark, replacing any bookmark with the same id. */
 	create: (bookmark: Bookmark) => Promise<void>;
-	/** Lists bookmarks from the least to the most recently created. */
-	findAll: () => Promise<readonly Bookmark[]>;
+	/** Returns bookmarks from the least to the most recently created. */
+	getBookmarks: () => Promise<readonly Bookmark[]>;
 	/** Removes a bookmark; an unknown id has no effect. */
 	remove: (id: string) => Promise<void>;
 };
@@ -58,7 +58,7 @@ export class ToggleBookmark implements ToggleBookmarkPort {
 		input: Parameters<ToggleBookmarkPort["toggleBookmark"]>[0],
 	): Promise<void> {
 		const bookmark = new Bookmark(input);
-		const bookmarks = await this.bookmarkStore.findAll();
+		const bookmarks = await this.bookmarkStore.getBookmarks();
 
 		if (bookmarks.some((current) => current.id === bookmark.id)) {
 			await this.bookmarkStore.remove(bookmark.id);
@@ -90,22 +90,22 @@ Its tests: one contract for every store, then the isolated hexagon (S2).
 
 ```ts
 // hexagon/ports/driven/bookmark-store.contract.ts
-const summarizeAll = async (store: BookmarkStorePort) =>
-	(await store.findAll()).map((bookmark) => bookmark.summarize());
+const summarizeBookmarks = async (store: BookmarkStorePort) =>
+	(await store.getBookmarks()).map((bookmark) => bookmark.summarize());
 
 export const testBookmarkStoreContract = async (store: BookmarkStorePort) => {
 	await store.create(new Bookmark({ id: "1", title: "Phone" }));
 	await store.create(new Bookmark({ id: "2", title: "Lamp" }));
 	await store.create(new Bookmark({ id: "1", title: "Smartphone" }));
 
-	await expect(summarizeAll(store)).resolves.toStrictEqual([
+	await expect(summarizeBookmarks(store)).resolves.toStrictEqual([
 		{ id: "2", title: "Lamp" },
 		{ id: "1", title: "Smartphone" },
 	]);
 
 	await store.remove("1");
 	await store.remove("unknown");
-	await expect(summarizeAll(store)).resolves.toStrictEqual([{ id: "2", title: "Lamp" }]);
+	await expect(summarizeBookmarks(store)).resolves.toStrictEqual([{ id: "2", title: "Lamp" }]);
 };
 
 // adapters/memory/memory-bookmark-store.test.ts
@@ -145,7 +145,7 @@ export class ProductCatalogUnavailableError extends Error {
 // hexagon/ports/driven/product-directory.ts
 export type ProductDirectoryPort = {
 	/** Rejects with `ProductCatalogUnavailableError` when products cannot be provided. */
-	findAll: () => Promise<readonly Product[]>;
+	getProducts: () => Promise<readonly Product[]>;
 };
 
 // adapters/dummy-json/dummy-json-product-directory.ts
@@ -189,7 +189,7 @@ export class DummyJsonProductDirectoryAdapter implements ProductDirectoryPort {
 		});
 	}
 
-	public async findAll(): Promise<readonly Product[]> {
+	public async getProducts(): Promise<readonly Product[]> {
 		try {
 			return await this.requestProducts();
 		} catch (error: unknown) {

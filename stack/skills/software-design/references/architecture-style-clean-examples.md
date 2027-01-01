@@ -160,9 +160,9 @@ export type DataSourceBoundary<Dto, Operation extends keyof DataSourceOperations
 >;
 type DataSourceOperations<Dto> = {
 	create: (payload: Dto) => Promise<Result<Dto>>;
-	delete: (id: string) => Promise<Result<boolean>>;
-	read: (id: string) => Promise<Result<Dto | undefined>>;
-	readMany: () => Promise<Result<Dto>[]>; // one unreadable item does not hide the others
+	remove: (id: string) => Promise<Result<boolean>>;
+	get: (id: string) => Promise<Result<Dto | undefined>>;
+	getMany: () => Promise<Result<Dto>[]>; // one unreadable item does not hide the others
 	subscribe: (listener: () => void) => () => void; // returns the function removing the listener
 };
 
@@ -302,10 +302,7 @@ export class ProductEntity extends Entity<ProductEntityAttributes> {
 }
 
 // product/adapters/product-entity-gateway.ts
-export type ProductDataSourceBoundary = DataSourceBoundary<
-	ProductDataSourceBoundaryDto,
-	"readMany"
->;
+export type ProductDataSourceBoundary = DataSourceBoundary<ProductDataSourceBoundaryDto, "getMany">;
 export type ProductDataSourceBoundaryDto = ProductEntityInput;
 
 export class ProductEntityGateway
@@ -313,7 +310,7 @@ export class ProductEntityGateway
 	implements ProductEntityGatewayBoundary
 {
 	public async getMany() {
-		const results = await this.dataSource.readMany();
+		const results = await this.dataSource.getMany();
 
 		return results.map((result) =>
 			result.type === "failure" ? result : this.toEntity(result.payload),
@@ -334,7 +331,7 @@ export class ProductDummyJsonDataSource
 		super("https://dummyjson.com/products/");
 	}
 
-	public async readMany() {
+	public async getMany() {
 		// DummyJSON returns the first 30 products by default, and all of them with a limit of 0.
 		const result = await this.client.get("/?limit=0");
 

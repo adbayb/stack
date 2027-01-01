@@ -25,11 +25,11 @@ Trace the changed contract through direct callers, alternate entry points, adapt
 
 For test-gap findings, follow the evidence threshold in `review-checklist.md` dimension F; a diff that omits test files alone does not establish missing coverage.
 
-Record each finding as a `## Report` table row, grading severity and citing the supporting observations per `review-checklist.md`. State what was reproduced, traced without execution, or left unconfirmed in plain prose. If no rule matches, report a gap and propose a rule for its canonical owner instead of inventing one.
+Record each finding as a `## Review findings` table row, grading severity and citing the supporting observations per `review-checklist.md`. State what was reproduced, traced without execution, or left unconfirmed in plain prose. If no rule matches, report a gap and propose a rule for its canonical owner instead of inventing one.
 
 ### 3. Report before fixing
 
-Present the `## Report` below first. For a PR review, default to the report and leave fixes to a follow-up unless asked. If review-only, stop after the report. If fixing, ask approval before destructive changes: deleting files, changing public signatures, or schema/data migrations.
+Present the `## Review findings` table below first. For a PR review, default to the report and leave fixes to a follow-up unless asked. If review-only, stop after the report. If fixing, ask approval before destructive changes: deleting files, changing public signatures, or schema/data migrations.
 
 ### 4. Fix with minimal blast radius
 

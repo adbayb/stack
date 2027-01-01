@@ -37,7 +37,7 @@ Ask when a wrong guess is costly; otherwise choose the sensible default and stat
 
 ### 2. Shape the module and slice
 
-- Load `references/code-language-conventions.md`; decide the target language's module, test, naming, and documentation conventions. Stop here for changes that add no unit to an existing structure.
+- Load `references/code-language-conventions.md`; decide the target language's module, test, naming, and documentation conventions. For changes that add no unit to an existing structure, skip the rest of this step and continue with step 3.
 - Load `references/architecture-style-selection.md` and `references/architecture-modules-and-slices.md`; identify the modules (with only one, no `modules/` folder) and the slice before writing code. These rules are the same for every inner style. Choose the inner style per module or slice, then load only its core reference: `references/architecture-style-flat.md` for flat slices and their patterns (transaction script by default), `references/architecture-style-hexagonal.md` for a hexagon in a module or one slice, or `references/architecture-style-clean.md` for a Clean module. Load the matching examples appendix (`references/architecture-style-flat-examples.md`, `references/architecture-style-hexagonal-examples.md`, or `references/architecture-style-clean-examples.md`) only when building the first slice of that style or pattern or when a worked example is needed.
 - State the modules, the style, and the deciding signal in one sentence.
 
