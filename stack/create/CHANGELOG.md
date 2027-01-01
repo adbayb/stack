@@ -1,5 +1,12 @@
 # @adbayb/create
 
+## 3.11.1
+
+### Patch Changes
+
+- Updated dependencies [[`214377f`](https://github.com/adbayb/stack/commit/214377f1a806ab37f3ed40ef9bbefff9c45a35d8)]:
+    - @adbayb/stack@3.11.1
+
 ## 3.11.0
 
 ### Patch Changes

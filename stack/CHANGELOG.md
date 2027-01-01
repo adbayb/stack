@@ -1,5 +1,11 @@
 # @adbayb/stack
 
+## 3.11.1
+
+### Patch Changes
+
+- [#232](https://github.com/adbayb/stack/pull/232) [`214377f`](https://github.com/adbayb/stack/commit/214377f1a806ab37f3ed40ef9bbefff9c45a35d8) Thanks [@adbayb](https://github.com/adbayb)! - Address Snyk warnings on the published agent skills: treat reviewed content as untrusted data, and name prerequisite sources instead of embedding install commands.
+
 ## 3.11.0
 
 ### Minor Changes
