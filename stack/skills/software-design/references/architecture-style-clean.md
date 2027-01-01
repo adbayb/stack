@@ -74,26 +74,26 @@ These extra entry points are the exceptions to the one-entry-point rule, for one
 
 ## Naming
 
-| Element                 | File                                                    | Symbol                                                        |
-| ----------------------- | ------------------------------------------------------- | ------------------------------------------------------------- |
-| Use case                | `use-cases/<feature>-use-case.ts`                       | `<Feature>Interactor`                                         |
-| Input and output data   | in the use-case file                                    | `<Feature>InputData`, `<Feature>OutputData`                   |
-| Controller              | `adapters/<feature>-controller.ts`                      | `<Feature>Controller`                                         |
-| Presenter               | `adapters/<feature>-presenter.ts`                       | `<Feature>Presenter`                                          |
-| View model              | `adapters/<feature>-view-model.ts`                      | `<Feature>ViewModel`                                          |
-| Hook                    | `frameworks/react/use-<feature>.ts`                     | `use<Feature>`                                                |
-| View                    | `frameworks/react/<name>.tsx`                           | `GetProductsView`, `BookmarkButton`                           |
-| Entity                  | `entities/<entity>-entity.ts`                           | `<Entity>Entity`                                              |
-| Entity input            | in the entity file                                      | `<Entity>EntityInput`; private `<Entity>EntityAttributes`     |
-| Entity gateway boundary | in the entity file                                      | `<Entity>EntityGatewayBoundary`                               |
-| Entity gateway          | `adapters/<entity>-entity-gateway.ts`                   | `<Entity>EntityGateway`                                       |
-| Data source boundary    | in the gateway file                                     | `<Entity>DataSourceBoundary`, `<Entity>DataSourceBoundaryDto` |
-| Data source             | `frameworks/data-sources/<tech>-...-data-source.ts`     | `ProductDummyJsonDataSource`, `InMemoryBookmarkDataSource`    |
-| Gateway provider        | `frameworks/react/<entity>-entity-gateway-provider.tsx` | `<Entity>EntityGatewayProvider`, `use<Entity>EntityGateway`   |
-| Value object            | `shared/entities/<name>-value-object.ts`                | `<Name>ValueObject`                                           |
-| Route                   | `frameworks/http/<feature>-route.ts`                    | `<Feature>Route`                                              |
-| Host                    | `hosts/<driver>/main.tsx`; `hosts/http/index.ts`        | `Main`; none                                                  |
-| Test                    | Colocated `<name>.test.ts` or `<name>.test.tsx`         | `get-products-controller.test.ts`                             |
+| Element                 | File                                                      | Symbol                                                        |
+| ----------------------- | --------------------------------------------------------- | ------------------------------------------------------------- |
+| Use case                | `use-cases/<feature>-use-case.ts`                         | `<Feature>Interactor`                                         |
+| Input and output data   | in the use-case file                                      | `<Feature>InputData`, `<Feature>OutputData`                   |
+| Controller              | `adapters/<feature>-controller.ts`                        | `<Feature>Controller`                                         |
+| Presenter               | `adapters/<feature>-presenter.ts`                         | `<Feature>Presenter`                                          |
+| View model              | `adapters/<feature>-view-model.ts`                        | `<Feature>ViewModel`                                          |
+| Hook                    | `frameworks/react/use-<feature>.ts`                       | `use<Feature>`                                                |
+| View                    | `frameworks/react/<name>.tsx`                             | `GetProductsView`, `BookmarkButton`                           |
+| Entity                  | `entities/<entity>-entity.ts`                             | `<Entity>Entity`                                              |
+| Entity input            | in the entity file                                        | `<Entity>EntityInput`; private `<Entity>EntityAttributes`     |
+| Entity gateway boundary | in the entity file                                        | `<Entity>EntityGatewayBoundary`                               |
+| Entity gateway          | `adapters/<entity>-entity-gateway.ts`                     | `<Entity>EntityGateway`                                       |
+| Data source boundary    | in the gateway file                                       | `<Entity>DataSourceBoundary`, `<Entity>DataSourceBoundaryDto` |
+| Data source             | `frameworks/data-sources/<implementation>-data-source.ts` | `ProductDummyJsonDataSource`, `InMemoryBookmarkDataSource`    |
+| Gateway provider        | `frameworks/react/<entity>-entity-gateway-provider.tsx`   | `<Entity>EntityGatewayProvider`, `use<Entity>EntityGateway`   |
+| Value object            | `shared/entities/<name>-value-object.ts`                  | `<Name>ValueObject`                                           |
+| Route                   | `frameworks/http/<feature>-route.ts`                      | `<Feature>Route`                                              |
+| Host                    | `hosts/web/{index.tsx,main.tsx}`; `hosts/http/index.ts`   | `Main`; none                                                  |
+| Test                    | Colocated `<name>.test.ts` or `<name>.test.tsx`           | `get-products-controller.test.ts`                             |
 
 Contracts end in `Boundary`. Data crossing a boundary ends in `Data` (use cases), `Dto` (data sources), or `ViewModel` (presenters).
 

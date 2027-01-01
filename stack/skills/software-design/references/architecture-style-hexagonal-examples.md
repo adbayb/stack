@@ -40,7 +40,7 @@ type ToggleBookmarkInput = { id: string; title: string };
 export type BookmarkStorePort = {
 	/** Adds a bookmark, replacing any bookmark with the same id. */
 	create: (bookmark: Bookmark) => Promise<void>;
-	/** Returns bookmarks from the least to the most recently created. */
+	/** Lists bookmarks from the least to the most recently created. */
 	getBookmarks: () => Promise<readonly Bookmark[]>;
 	/** Removes a bookmark; an unknown id has no effect. */
 	remove: (id: string) => Promise<void>;
@@ -90,7 +90,7 @@ Its tests: one contract for every store, then the isolated hexagon (S2).
 
 ```ts
 // hexagon/ports/driven/bookmark-store.contract.ts
-const summarizeBookmarks = async (store: BookmarkStorePort) =>
+const summarizeAll = async (store: BookmarkStorePort) =>
 	(await store.getBookmarks()).map((bookmark) => bookmark.summarize());
 
 export const testBookmarkStoreContract = async (store: BookmarkStorePort) => {
@@ -98,24 +98,26 @@ export const testBookmarkStoreContract = async (store: BookmarkStorePort) => {
 	await store.create(new Bookmark({ id: "2", title: "Lamp" }));
 	await store.create(new Bookmark({ id: "1", title: "Smartphone" }));
 
-	await expect(summarizeBookmarks(store)).resolves.toStrictEqual([
+	await expect(summarizeAll(store)).resolves.toStrictEqual([
 		{ id: "2", title: "Lamp" },
 		{ id: "1", title: "Smartphone" },
 	]);
 
 	await store.remove("1");
 	await store.remove("unknown");
-	await expect(summarizeBookmarks(store)).resolves.toStrictEqual([{ id: "2", title: "Lamp" }]);
+	await expect(summarizeAll(store)).resolves.toStrictEqual([{ id: "2", title: "Lamp" }]);
 };
 
 // adapters/memory/memory-bookmark-store.test.ts
-test("should honor the bookmark store contract", async () => {
-	await testBookmarkStoreContract(new MemoryBookmarkStoreAdapter());
+test("should satisfy the bookmark store contract", async () => {
+	await expect(
+		testBookmarkStoreContract(new MemoryBookmarkStoreAdapter()),
+	).resolves.toBeUndefined();
 });
 
 // hexagon/use-cases/toggle-bookmark.test.ts: BookmarkStoreDouble implements BookmarkStorePort
-test("should honor the bookmark store contract with the double", async () => {
-	await testBookmarkStoreContract(new BookmarkStoreDouble());
+test("should use a double that satisfies the bookmark store contract", async () => {
+	await expect(testBookmarkStoreContract(new BookmarkStoreDouble())).resolves.toBeUndefined();
 });
 
 test("should add and remove a bookmark visible through the other driver port", async () => {
@@ -147,6 +149,53 @@ export type ProductDirectoryPort = {
 	/** Rejects with `ProductCatalogUnavailableError` when products cannot be provided. */
 	getProducts: () => Promise<readonly Product[]>;
 };
+
+// hexagon/ports/driver/get-products.ts
+/** Searches products and optionally sorts them by price. */
+export type GetProductsPort = {
+	/** Rejects with `ProductCatalogUnavailableError` when the catalog cannot be read. */
+	getProducts: (input: GetProductsInput) => Promise<GetProductsOutput>;
+};
+
+type GetProductsInput = {
+	query: string;
+	sort: "ascending" | "default" | "descending";
+};
+
+type GetProductsOutput = readonly {
+	id: string;
+	title: string;
+	brand: string | undefined;
+	/** Price in US dollars. */
+	price: number;
+	thumbnail: string;
+}[];
+
+// hexagon/use-cases/get-products.ts: search and sort live here, `matches` in the entity
+export class GetProducts implements GetProductsPort {
+	private readonly productDirectory: ProductDirectoryPort;
+
+	public constructor(productDirectory: ProductDirectoryPort) {
+		this.productDirectory = productDirectory;
+	}
+
+	public async getProducts({
+		query,
+		sort,
+	}: Parameters<GetProductsPort["getProducts"]>[0]): ReturnType<GetProductsPort["getProducts"]> {
+		const products = await this.productDirectory.getProducts();
+		const matching = products.filter((product) => product.matches(query));
+
+		const ordered =
+			sort === "default"
+				? matching
+				: matching.toSorted((left, right) =>
+						sort === "ascending" ? left.price - right.price : right.price - left.price,
+					);
+
+		return ordered.map((product) => product.summarize());
+	}
+}
 
 // adapters/dummy-json/dummy-json-product-directory.ts
 import { Product, ProductCatalogUnavailableError } from "../../hexagon";
@@ -239,7 +288,8 @@ export const GetProductsView = ({ actionSlot, getProducts }: GetProductsViewProp
 	const [query, setQuery] = useState("");
 	const [sort, setSort] = useState<Sort>("default");
 	const [items, setItems] = useState<readonly Product[]>([]);
-	const [message, setMessage] = useState("");
+	const [isLoading, setIsLoading] = useState(true);
+	const [productError, setProductError] = useState("");
 
 	useEffect(() => {
 		let active = true;
@@ -251,16 +301,18 @@ export const GetProductsView = ({ actionSlot, getProducts }: GetProductsViewProp
 				// A stale response must never overwrite a newer one.
 				if (active) {
 					setItems(result);
-					setMessage("");
+					setProductError("");
+					setIsLoading(false);
 				}
 			} catch (error: unknown) {
 				if (active) {
 					setItems([]);
-					setMessage(
+					setProductError(
 						error instanceof ProductCatalogUnavailableError
 							? "The catalog is currently unavailable. Try again later."
 							: "Unable to load products",
 					);
+					setIsLoading(false);
 				}
 			}
 		};
@@ -272,7 +324,9 @@ export const GetProductsView = ({ actionSlot, getProducts }: GetProductsViewProp
 		};
 	}, [getProducts, query, sort]);
 
-	// render the search field, sort select, message, and items; each card shows actionSlot({ id, title })
+	// Changing the query or sort also calls setIsLoading(true), which hides the previous products.
+	// render the search field, sort select, loading state, productError or an empty state, and items;
+	// each card shows actionSlot({ id, title })
 };
 
 // hosts/web/index.tsx: composition root, the only file that knows both modules

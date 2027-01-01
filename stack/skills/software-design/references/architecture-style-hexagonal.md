@@ -76,23 +76,23 @@ src/
 
 Paths are relative to the folder containing the hexagon. Files carry no `-port` or `-adapter` suffix because the folder already says it; symbols do, because imports lose the folder.
 
-| Element            | File                                                   | Symbol                                                           |
-| ------------------ | ------------------------------------------------------ | ---------------------------------------------------------------- |
-| Entity             | `hexagon/domain/<entity>.ts`                           | `Product`, `Bookmark`                                            |
-| Domain error       | `hexagon/domain/<condition>-error.ts`                  | `ProductCatalogUnavailableError`                                 |
-| Driver port        | `hexagon/ports/driver/<verb>-<noun>.ts`                | `GetProductsPort`                                                |
-| Driver port method | in the port                                            | `getProducts` (use-case name)                                    |
-| Use case           | `hexagon/use-cases/<verb>-<noun>.ts`                   | `GetProducts` (port minus `Port`)                                |
-| Driven port        | `hexagon/ports/driven/<role>.ts`                       | `ProductDirectoryPort`, `BookmarkStorePort`                      |
-| Port contract test | `hexagon/ports/driven/<role>.contract.ts`              | `testBookmarkStoreContract`                                      |
-| Driven adapter     | `adapters/<implementation>/<implementation>-<role>.ts` | `DummyJsonProductDirectoryAdapter`, `MemoryBookmarkStoreAdapter` |
-| Route              | `adapters/http/<verb>-<noun>-route.ts`                 | `GetProductsRoute`                                               |
-| View               | `adapters/web/<name>-view.tsx`                         | `GetProductsView`, `BookmarksView`                               |
-| Provider           | `adapters/web/<name>-provider.tsx`                     | `BookmarksProvider` (supplies shared presentation state)         |
-| Other driver UI    | `adapters/web/<name>.tsx`                              | `BookmarkButton`                                                 |
-| Test               | Colocated `<name>.test.ts(x)`                          | `get-products.test.ts`                                           |
-| Test double        | in the use-case test                                   | `BookmarkStoreDouble`                                            |
-| Composition root   | `hosts/<driver>/index.ts(x)`                           | none                                                             |
+| Element            | File                                                   | Symbol                                                                      |
+| ------------------ | ------------------------------------------------------ | --------------------------------------------------------------------------- |
+| Entity             | `hexagon/domain/<entity>.ts`                           | `Product`, `Bookmark`                                                       |
+| Domain error       | `hexagon/domain/<condition>-error.ts`                  | `ProductCatalogUnavailableError`                                            |
+| Driver port        | `hexagon/ports/driver/<verb>-<noun>.ts`                | `GetProductsPort`                                                           |
+| Driver port method | in the port                                            | `getProducts` (use-case name)                                               |
+| Use case           | `hexagon/use-cases/<verb>-<noun>.ts`                   | `GetProducts` (port minus `Port`)                                           |
+| Driven port        | `hexagon/ports/driven/<role>.ts`                       | `ProductDirectoryPort`, `BookmarkStorePort`                                 |
+| Port contract test | `hexagon/ports/driven/<role>.contract.ts`              | `testBookmarkStoreContract`                                                 |
+| Driven adapter     | `adapters/<implementation>/<implementation>-<role>.ts` | `DummyJsonProductDirectoryAdapter`, `MemoryBookmarkStoreAdapter`            |
+| Route              | `adapters/http/<verb>-<noun>-route.ts`                 | `GetProductsRoute`                                                          |
+| View               | `adapters/web/<name>-view.tsx`                         | `GetProductsView`, `BookmarksView`                                          |
+| Provider           | `adapters/web/<name>-provider.tsx`                     | `BookmarksProvider` and its hook `useBookmarks` (shared presentation state) |
+| Other driver UI    | `adapters/web/<name>.tsx`                              | `BookmarkButton`                                                            |
+| Test               | Colocated `<name>.test.ts(x)`                          | `get-products.test.ts`                                                      |
+| Test double        | in the use-case test                                   | `BookmarkStoreDouble`                                                       |
+| Composition root   | `hosts/<driver>/index.ts(x)`                           | none                                                                        |
 
 The reference repository names the driven port query `findAll`; here it is a plural noun (`getProducts`, `getBookmarks`), per the naming convention in `code-style.md`. In a codebase that already uses `findAll`, keep it.
 
@@ -142,15 +142,15 @@ Dependency direction is a source property. At runtime `GetProducts` calls out to
 
 ### Driven adapters
 
-- One adapter implements one driven port for one technology and never imports another adapter.
+- One adapter implements one driven port for one implementation (technology, data source, or mechanism) and never imports another adapter.
 - Validate external data at the boundary, then construct entities. Treat responses as `unknown`; HTTP errors, timeouts, and malformed payloads reject instead of passing for an empty result.
-- Wrap every technology failure in the domain error of the port, keeping the original as `cause`.
-- Bound remote calls with a timeout. Inject the technology client (`fetch`, SQL client) so tests control responses without a network.
+- Wrap every external failure in the domain error of the port, keeping the original as `cause`.
+- Bound remote calls with a timeout. Inject the external client (`fetch`, SQL client) so tests control responses without a network.
 
 ### Driver adapters
 
 - Views receive driver ports as props and derive their types from them (`Awaited<ReturnType<...>>`). They own presentation state (loading, errors, drawer), format values, and ignore stale responses. They never call a driven port or a driven adapter.
-- When several views show the same data, synchronize them in one driver adapter, such as a React context taking the driver ports as props. Synchronization is presentation; the rule stays in the use case.
+- When several views show the same data, synchronize them in one driver adapter, such as a React context taking the driver ports as props. It ignores a second command while one is pending, and an initial load that settles after a newer change. Synchronization is presentation; the rule stays in the use case.
 - A route or command is a class receiving its driver port by constructor, like the other adapters (only React code uses functions; the reference has no HTTP driver). It does the same for its transport: parse the request, call the driver port, map the result and domain errors to a status or exit code.
 
 ### Hosts
@@ -177,21 +177,21 @@ Build a capability in Garrido de Paz's order:
 
 These are stages, not variants to keep in the repository. S2 scenarios stay as regression tests.
 
-| Test scope               | Drives                            | Verifies                                          |
-| ------------------------ | --------------------------------- | ------------------------------------------------- |
-| `hexagon/use-cases/`     | Real use case, in-memory doubles  | Rules, ordering, empty results, propagated errors |
-| `ports/driven/` contract | Every implementation of the port  | Semantics shared by real adapters and doubles     |
-| Driven adapters          | Real adapter, controlled response | Mapping, invalid payloads, domain errors          |
-| Driver adapters          | Real view, controlled use cases   | Loading, errors, out-of-order responses           |
-| `hosts/<driver>/`        | Real composition, stubbed network | Wiring and shared instances                       |
-| `architecture.test.ts`   | Source imports                    | Dependency rules                                  |
+| Test scope               | Drives                             | Verifies                                          |
+| ------------------------ | ---------------------------------- | ------------------------------------------------- |
+| `hexagon/use-cases/`     | Real use case, in-memory doubles   | Rules, ordering, empty results, propagated errors |
+| `ports/driven/` contract | Every implementation of the port   | Semantics shared by real adapters and doubles     |
+| Driven adapters          | Real adapter, controlled response  | Mapping, invalid payloads, domain errors          |
+| Driver adapters          | Real view, controlled driver ports | Loading, errors, out-of-order responses           |
+| `hosts/<driver>/`        | Real composition, stubbed network  | Wiring and shared instances                       |
+| `architecture.test.ts`   | Source imports                     | Dependency rules                                  |
 
 A contract file imports the test runner, so production code must not import it. Add the architecture test and lint rules with the first hexagon, not later (`architecture-style-hexagonal-boundaries.md`).
 
 ## Grow
 
-- **New driven technology:** implement the existing port in `adapters/<tech>/`, map at that boundary, run the port contract test, test failures, wire it in the host. Use-case tests stay unchanged.
-- **New driver:** call the existing driver ports from `adapters/<tech>/` and compose them in `hosts/<driver>/`. Never call a driven port from a driver: that bypasses the use cases.
+- **New driven implementation:** implement the existing port in `adapters/<implementation>/`, map at that boundary, run the port contract test, test failures, wire it in the host. Use-case tests stay unchanged.
+- **New driver:** call the existing driver ports from `adapters/<implementation>/` and compose them in `hosts/<driver>/`. Never call a driven port from a driver: that bypasses the use cases.
 - **New behavior:** define the driver port, write scenarios with doubles, implement the use case and domain, then connect real adapters.
 
 ## Classes or functions
