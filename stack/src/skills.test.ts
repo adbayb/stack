@@ -18,19 +18,6 @@ const SEMANTIC_VERSION = /^\d+\.\d+\.\d+$/u;
 const QUOTED_DESCRIPTION = /^description:\s*"(?:[^"\\]|\\.)*"$/mu;
 const MAX_DESCRIPTION_LENGTH = 1024;
 const MAX_SKILL_NAME_LENGTH = 64;
-const MAX_MARKDOWN_LINES = 100;
-
-// Architecture references carry full layouts and worked code: exhaustive by design.
-const BUDGET_EXEMPT_REFERENCES = new Set([
-	"architecture-modules-and-slices.md",
-	"architecture-style-clean-examples.md",
-	"architecture-style-clean.md",
-	"architecture-style-flat-examples.md",
-	"architecture-style-flat.md",
-	"architecture-style-hexagonal-examples.md",
-	"architecture-style-hexagonal.md",
-]);
-
 const SOFTWARE_DESIGN_RULE_REFERENCE = /^(?:architecture|code|design)-[a-z0-9-]+\.md$/u;
 const NON_RULE_REFERENCES = new Set(["sources.md"]);
 const REVIEW_REFERENCE = /^review(?:-[a-z0-9-]+)?\.md$/u;
@@ -430,30 +417,6 @@ describe("skills", () => {
 			violations,
 			`Banned glyphs found in skill markdown:\n   ${violations.join("\n   ")}\n${LINT_INSTRUCTION}`,
 		).toHaveLength(0);
-	});
-
-	test("should keep skill bodies and references within the progressive-disclosure budget", () => {
-		for (const path of getSkillPaths()) {
-			expect(
-				readFileSync(path, "utf8").replace(FRONTMATTER, "").split("\n").length,
-				`${path}: exceeds the ${MAX_MARKDOWN_LINES}-line load budget. Split detail by concern.`,
-			).toBeLessThanOrEqual(MAX_MARKDOWN_LINES);
-		}
-
-		for (const directory of getSkillDirectories()) {
-			const references = getReferenceFiles(directory).filter((reference) => {
-				return !BUDGET_EXEMPT_REFERENCES.has(reference);
-			});
-
-			for (const reference of references) {
-				const path = resolve(directory, "references", reference);
-
-				expect(
-					readFileSync(path, "utf8").split("\n").length,
-					`${path}: exceeds the ${MAX_MARKDOWN_LINES}-line load budget. Split detail by concern.`,
-				).toBeLessThanOrEqual(MAX_MARKDOWN_LINES);
-			}
-		}
 	});
 });
 

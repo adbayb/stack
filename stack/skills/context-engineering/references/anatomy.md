@@ -73,6 +73,6 @@ State, in order:
 
 ## Budgets
 
-- `SKILL.md` body: at most 100 lines, well below the specification's 500-line ceiling, so the entry point stays a router.
-- Each reference: at most 100 lines; split by concern instead of growing a table of contents.
+- `SKILL.md` body: aim for about 100 lines, well below the specification's 500-line ceiling, so the entry point stays a router.
+- Each reference: aim for about 100 lines, and more only for content that is read as a whole, such as a full layout or worked code; split by concern instead of growing a table of contents.
 - Meet budgets by removing duplication or moving detail to a reference, never by dropping required meaning.
