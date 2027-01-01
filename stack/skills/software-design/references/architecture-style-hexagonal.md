@@ -1,6 +1,6 @@
 # Architecture Style: Hexagonal
 
-Ports and adapters around an application core, following the reference implementation at https://github.com/adbayb/hexagonal-architecture (a TypeScript and React catalog: browse products, toggle bookmarks, list bookmarks). It applies Cockburn's pattern (https://alistair.cockburn.us/hexagonal-architecture/) with Garrido de Paz's development sequence (https://jmgarridopaz.github.io/content/hexagonalarchitecture-ig/intro.html). Goal: drivers use the application without real devices, so test cases are the first drivers and the hexagon is done when it passes with test doubles. Names and files below are TypeScript; apply the target language's conventions (`code-language-conventions.md`). This reference is exempt from the line budget: keep it exhaustive.
+Ports and adapters around an application core, following the reference implementation (Resources; a TypeScript and React catalog: browse products, toggle bookmarks, list bookmarks). It applies Cockburn's pattern with Garrido de Paz's development sequence. Goal: drivers use the application without real devices, so test cases are the first drivers and the hexagon is done when it passes with test doubles. Names and files below are TypeScript; apply the target language's conventions (`code-style.md`). Worked bookmark and catalog modules, contract tests, and host composition: `architecture-style-hexagonal-examples.md`. Load it only when building the first hexagonal module or slice or when a worked example is needed. This reference is exempt from the line budget: keep it exhaustive.
 
 `architecture-modules-and-slices.md` owns modules, slices, hosts, and how they interact. This file owns the inside of one hexagon.
 
@@ -92,6 +92,8 @@ Paths are relative to the folder containing the hexagon. Files carry no `-port` 
 | Test               | Colocated `<name>.test.ts(x)`                          | `get-products.test.ts`                                           |
 | Test double        | in the use-case test                                   | `BookmarkStoreDouble`                                            |
 | Composition root   | `hosts/<driver>/index.ts(x)`                           | none                                                             |
+
+The reference repository names the driven port query `findAll`; here it is a plural noun (`getProducts`, `getBookmarks`), per the naming convention in `code-style.md`. In a codebase that already uses `findAll`, keep it.
 
 Ports name a purpose in the application's language, never a technology (`HttpPort`) or a bare entity (`ProductPort`). Do not claim more than the contract gives: `ProductDirectoryPort` is not a general repository. Avoid `Service`, `Manager`, and `Impl`.
 
@@ -220,32 +222,7 @@ The pattern requires neither. The reference uses classes for entities, use cases
 | Substitution     | Inject an instance implementing the port                                                 | Inject an object implementing the same port                                      |
 | Trade-off        | Named instances and explicit roles; care with method `this` when a method is handed over | Less class syntax and no `this`; closure state and factory use must remain clear |
 
-```ts
-const createGetBookmarks = (bookmarkStore: BookmarkStorePort): GetBookmarksPort => ({
-	async getBookmarks() {
-		const bookmarks = await bookmarkStore.getBookmarks();
-
-		return bookmarks.map((bookmark) => bookmark.summarize());
-	},
-});
-
-// Each call creates a separate store; the host calls this once and shares the port.
-const createMemoryBookmarkStore = (): BookmarkStorePort => {
-	let bookmarks: readonly Bookmark[] = [];
-
-	return {
-		async create(bookmark) {
-			bookmarks = [...bookmarks.filter((current) => current.id !== bookmark.id), bookmark];
-		},
-		async getBookmarks() {
-			return [...bookmarks];
-		},
-		async remove(id) {
-			bookmarks = bookmarks.filter((bookmark) => bookmark.id !== id);
-		},
-	};
-};
-```
+A functional version is in `architecture-style-hexagonal-examples.md` (Functional alternative).
 
 ## Boundary enforcement
 
@@ -268,4 +245,11 @@ The reference test proves the forbidden cases in every parser-accepted syntax fo
 
 For a flattened project or a single hexagonal slice, change the path patterns in both checks: a lint glob that matches nothing stops applying silently. Only the host rule differs, as stated in rule 1. The checks cover paths, not behavior.
 
-Worked bookmark and catalog modules, contract tests, and host composition: `architecture-style-hexagonal-examples.md`. Load it only when building the first hexagonal module or slice or when a worked example is needed.
+## Resources
+
+Optional background: consult these only when in doubt about a rule above, which takes precedence.
+
+- Reference implementation: https://github.com/adbayb/hexagonal-architecture
+- Original pattern by Alistair Cockburn: https://alistair.cockburn.us/hexagonal-architecture/
+- Implementation guide by Garrido de Paz: https://jmgarridopaz.github.io/content/hexagonalarchitecture-ig/intro.html
+- Hexagon layout (BuckPal, devonfw): https://reflectoring.io/spring-hexagonal/ and https://devonfw.github.io/docs/java/current/architecture/hexagonal_architecture.html

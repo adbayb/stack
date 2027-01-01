@@ -51,7 +51,7 @@ Use these level-two headings in this order and no others; omit optional ones tha
 4. `## Workflow`: steps as `### 1. <Step>`, numbered in execution order; each step names the reference to load and when. Put each constraint in the step it governs; state constraints that span every step once, before step 1.
 5. `## Output`: what the agent returns when done, per mode, with required items, omissions, and any report template; keep response templates here or in the mode reference that owns them, not in `assets/`.
 6. `## Example`: one short request and the response its `## Output` section defines.
-7. `## Missing rule?` (optional, rule-owning skills): report the gap and point at the skill's non-normative sources reference.
+7. `## Missing rule?` (optional, rule-owning skills): report the gap and point at its non-normative external sources. Keep them in one sources reference, or, when each reference has its own, in a closing `## Resources` section per reference that opens by saying to consult it only when in doubt; never inline them in rules.
 
 ## Modes
 

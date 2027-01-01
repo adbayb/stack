@@ -1,6 +1,6 @@
 # Design: Patterns
 
-Source catalog: https://refactoring.guru/design-patterns. Patterns are tools, not goals.
+Patterns are tools, not goals.
 
 ## Selection rule
 
@@ -22,7 +22,7 @@ Cite a present, concrete pain before naming a pattern: "the same checkout-varian
 
 ## Behavioral
 
-- **Strategy:** replace a type-code switch or if-chain repeated across units with interchangeable policies; a local exhaustive switch stays (Open/Closed in `design-solid-grasp.md`).
+- **Strategy:** replace a type-code switch or if-chain repeated across units with interchangeable policies; a local exhaustive switch stays (Open/Closed in `design-principles.md`).
 - **Command:** encapsulate a use case as an object (queue, undo, audit log).
 - **Observer / Pub-Sub:** notify other slices of domain events without direct coupling. Keep events immutable facts about the past.
 - **State / Template Method:** lifecycle with well-defined transitions; otherwise prefer explicit functions + guard clauses.
@@ -34,3 +34,9 @@ Cite a present, concrete pain before naming a pattern: "the same checkout-varian
 - One pattern per problem. Stacking Decorator+Proxy+Mediator "for flexibility" is over-engineering.
 - Framework-native first: pure functions, union types, DI, middleware, events usually beat a GoF implementation.
 - Each introduced pattern must be removable: depend on the abstraction so the pattern can be unwound without touching callers.
+
+## Resources
+
+Optional background: consult these only when in doubt about a rule above, which takes precedence.
+
+- Pattern catalog: https://refactoring.guru/design-patterns

@@ -1,6 +1,6 @@
 # Code: Smells and Anti-Patterns
 
-Catalog: https://refactoring.guru/refactoring/smells. Use these as diagnostic prompts, not automatic rewrite commands. Establish the harmful consequence and apply the owning reference's exceptions before fixing touched code; leave unrelated matches for a scoped pass. Load `design-patterns.md` before choosing a named pattern.
+Use these as diagnostic prompts, not automatic rewrite commands. Establish the harmful consequence and apply the owning reference's exceptions before fixing touched code; leave unrelated matches for a scoped pass. Load `design-patterns.md` before choosing a named pattern.
 
 ## Bloaters
 
@@ -26,14 +26,14 @@ Catalog: https://refactoring.guru/refactoring/smells. Use these as diagnostic pr
 ## Dispensables
 
 - Remove dead code, obvious comments, and speculative generality. A small class is wasteful only when it adds no contract or meaning.
-- For Duplicate Code, use the knowledge-ownership rule in `code-style.md` and sharing threshold in `design-cohesion-coupling.md`; similar text alone is insufficient.
+- For Duplicate Code, use the knowledge-ownership rule in `code-style.md` and sharing threshold in `design-principles.md`; similar text alone is insufficient.
 - Data-only DTOs, events, and immutable records are legitimate contracts. A Data Class is a smell when behavior that owns its invariants lives elsewhere; move that behavior rather than adding methods for appearance.
 
 ## Couplers
 
 - **Feature Envy:** method using another object's data more than its own -> Move Method.
 - **Inappropriate Intimacy:** reaching into internals -> Hide Delegate, Encapsulate.
-- **Message Chains:** inspect collaborator traversal using `design-cohesion-coupling.md`; fluent builders and transformations of plain data are not collaborator chains.
+- **Message Chains:** inspect collaborator traversal using `design-principles.md`; fluent builders and transformations of plain data are not collaborator chains.
 - **Middle Man:** class delegating everything -> Inline or give it real behavior.
 - **Incomplete Library Class:** awkward external API -> Adapter (Introduce Foreign Method / Local Extension).
 
@@ -45,3 +45,10 @@ Catalog: https://refactoring.guru/refactoring/smells. Use these as diagnostic pr
 - **Golden Hammer:** same pattern (e.g., Singleton, event bus, inheritance) forced everywhere.
 - **Vendor Lock-in by accident:** domain importing framework decorators/ORM base classes.
 - **Premature distribution:** microservices/shared libs before a working modular monolith.
+
+## Resources
+
+Optional background: consult these only when in doubt about a rule above, which takes precedence.
+
+- Smell catalog: https://refactoring.guru/refactoring/smells
+- Anti-patterns: https://awesome-architecture.com/collections/software-architecture/anti-patterns

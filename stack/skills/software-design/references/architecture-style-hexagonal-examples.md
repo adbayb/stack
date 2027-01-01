@@ -297,3 +297,77 @@ createRoot(root).render(
 	</BookmarksProvider>,
 );
 ```
+
+## HTTP driver
+
+A second driver calls the same port; the hexagon does not change.
+
+```ts
+// adapters/http/get-products-route.ts: parses, calls the driver port, maps to a status
+type Sort = Parameters<GetProductsPort["getProducts"]>[0]["sort"];
+
+const MAX_QUERY_LENGTH = 100; // longer than any product title, short enough to reject abuse
+
+export const createGetProductsRoute = (getProducts: GetProductsPort) => {
+	return async (request: Request): Promise<Response> => {
+		const { searchParams } = new URL(request.url);
+		const query = searchParams.get("query") ?? "";
+		const sort = searchParams.get("sort") ?? "default";
+
+		if (query.length > MAX_QUERY_LENGTH || !isSort(sort)) {
+			return Response.json({ code: "invalid-search" }, { status: 400 });
+		}
+
+		try {
+			return Response.json(await getProducts.getProducts({ query, sort }));
+		} catch (error: unknown) {
+			if (error instanceof ProductCatalogUnavailableError) {
+				return Response.json({ code: "catalog-unavailable" }, { status: 503 });
+			}
+
+			throw error;
+		}
+	};
+};
+
+const isSort = (input: string): input is Sort => {
+	return ["ascending", "default", "descending"].includes(input);
+};
+
+// hosts/http/index.ts: same wiring as the web host, another driver
+const productDirectory = new DummyJsonProductDirectoryAdapter(globalThis.fetch.bind(globalThis));
+const getProductsRoute = createGetProductsRoute(new GetProducts(productDirectory));
+```
+
+Test the route with a controlled `GetProductsPort`: valid search, rejected sort, and unavailable catalog. Authentication belongs in the route, which passes the caller to the port as plain data; the use case decides what that caller may access.
+
+## Functional alternative
+
+The same ports with factories instead of classes:
+
+```ts
+const createGetBookmarks = (bookmarkStore: BookmarkStorePort): GetBookmarksPort => ({
+	async getBookmarks() {
+		const bookmarks = await bookmarkStore.getBookmarks();
+
+		return bookmarks.map((bookmark) => bookmark.summarize());
+	},
+});
+
+// Each call creates a separate store; the host calls this once and shares the port.
+const createMemoryBookmarkStore = (): BookmarkStorePort => {
+	let bookmarks: readonly Bookmark[] = [];
+
+	return {
+		async create(bookmark) {
+			bookmarks = [...bookmarks.filter((current) => current.id !== bookmark.id), bookmark];
+		},
+		async getBookmarks() {
+			return [...bookmarks];
+		},
+		async remove(id) {
+			bookmarks = bookmarks.filter((bookmark) => bookmark.id !== id);
+		},
+	};
+};
+```

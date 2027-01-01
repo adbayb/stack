@@ -1,6 +1,6 @@
 # Architecture: Modules and Slices
 
-How code is organized, whatever the inner style: modules split the business, slices split a module by capability, and hosts compose them. It follows the layout shared by the reference implementations (https://github.com/adbayb/vertical-slice-architecture, https://github.com/adbayb/hexagonal-architecture, https://github.com/adbayb/clean-architecture) and Jimmy Bogard's description of vertical slices (https://www.jimmybogard.com/vertical-slice-architecture/). Goal: maximize cohesion inside a module and a slice, minimize coupling between them. Names and files below are TypeScript; apply the target language's conventions (`code-language-conventions.md`). This reference is exempt from the line budget: keep it exhaustive.
+How code is organized, whatever the inner style: modules split the business, slices split a module by capability, and hosts compose them. It follows the layout shared by the reference implementations and Jimmy Bogard's description of vertical slices (Resources). Goal: maximize cohesion inside a module and a slice, minimize coupling between them. Names and files below are TypeScript; apply the target language's conventions (`code-style.md`). This reference is exempt from the line budget: keep it exhaustive.
 
 This file decides where code lives. What a module or slice contains inside depends on its inner style: `architecture-style-selection.md` owns the choice, and `architecture-style-flat.md`, `architecture-style-hexagonal.md`, and `architecture-style-clean.md` own the structure.
 
@@ -67,7 +67,7 @@ In a hexagonal module, slices are not folders: a feature slice is a driver port,
 
 Modules, slices, and layers (or components, or a hexagon) are levels of organization, not interchangeable names. Each level groups code differently, answers a different question, and has its own dependency rule. The rules do not substitute for each other: a slice can respect Clean layer direction while importing a sibling slice, and an independent slice can break layer direction. Give each level one composition mechanism: modules through the host, slices through entity slices, and layers through inner-owned contracts.
 
-There is no `features/` container and no global `controllers/`, `components/`, `services/`, `models/`, or `repositories/` folder in any layout. Outside Clean's layered kernel, there is no `shared/` folder until the sharing threshold (`design-cohesion-coupling.md`) is met; see Shared code below.
+There is no `features/` container and no global `controllers/`, `components/`, `services/`, `models/`, or `repositories/` folder in any layout. Shared code below owns when `src/shared/` may exist.
 
 ## Rules
 
@@ -94,7 +94,9 @@ There is no `features/` container and no global `controllers/`, `components/`, `
 - Reach a slice or module through its entry point, never its internals. Clean's inner layers have one exception, described in `architecture-style-clean.md`.
 - In TypeScript/JavaScript, an entry point is a barrel (`index.ts` or `index.js`) containing only re-exports, including type-only ones: no local declarations or executable code. In other languages, use the idiomatic module and export conventions.
 - Export only what a consumer uses today. Keep handlers, input types, and query helpers internal, and test them by importing their file from inside the unit.
-- A package `src/index.ts` exists only when the package is published or imported by another one.
+- Inside a unit, import the file directly, never through the unit's own entry point: that creates cycles.
+- A host entry, configuration file, or tool-required `index.ts` is executable, not a barrel, and may contain logic.
+- A package `src/index.ts` exists only when the package is published or imported by another one. A library has no host: declare its entry points in `package.json` `exports`, `src/index.ts` for one module or one subpath per module for several. Consumers outside the repository count: check them before removing or narrowing an entry point, and test the packed artifact when `exports` changes.
 
 ### Adding a feature slice
 
@@ -109,9 +111,10 @@ Place tests at the level they exercise (`code-testing-refactoring.md` owns the f
 
 ### Hosts
 
-- `hosts/<driver>/` is the only place that knows several modules. It creates state and adapters, injects them, composes views or routes, and runs. One folder per driver.
+- `hosts/<driver>/` is the only place that knows several modules. It creates state and adapters, injects them, composes views or routes, and runs; in a Clean module it mounts the provider that creates them. One folder per driver.
 - With several modules, it imports module entry points only; with one module, slice entry points (or the hexagon and its adapters).
 - Keep business rules out of it: it passes a store to `ToggleBookmarkButton`; it does not decide what toggling means.
+- Read configuration once, at startup: the host validates environment variables into one typed value, stops on a missing or invalid one, and passes each unit only the values it needs. No other code reads the environment.
 - Create shared state and adapters once per host and pass the same instance to every consumer.
 
 ## Interaction
@@ -125,7 +128,7 @@ Prefer the first pattern that works. The patterns are the same for every inner s
 | Call behavior of another module             | Consumer-owned driven port (or function parameter), implemented by a host-owned adapter wired to the provider public API and filled by the host | One more contract to map                          |
 | Move data between modules                   | Mapping at the host                                                                                                                             | The host knows a little of both                   |
 | Share a generic primitive between modules   | Narrow shared slice in `src/shared/<slice>/` (see Shared code)                                                                                  | Coordination on contract changes                  |
-| React to a fact without blocking its source | Domain event, only when eventual consistency is acceptable (`design-cohesion-coupling.md`)                                                      | Delivery, duplicates, and ordering                |
+| React to a fact without blocking its source | Domain event, only when eventual consistency is acceptable (`design-principles.md`)                                                             | Delivery, duplicates, and ordering                |
 | Depend on another module directly           | Direct import of its stable public contract, only as a documented exception when it beats host-mediated wiring                                  | Relaxation of the boundary rules, made deliberate |
 | None of these feels natural                 | Merge the slices or modules: they are one capability                                                                                            | Wider unit                                        |
 
@@ -136,12 +139,12 @@ Prefer the first pattern that works. The patterns are the same for every inner s
 
 ## Shared code
 
-- Outside Clean's layered kernel, there is no cross-module `shared/` folder by default. Keep code in its owning slice or module until the sharing threshold (`design-cohesion-coupling.md`) is met; some duplication is cheaper than coordinating a premature abstraction. Inside a module, share a model or state through the entity slice (flat), the `domain/` and ports (hexagonal module), or the entity slice contract (Clean).
+- Outside Clean's layered kernel, there is no cross-module `shared/` folder by default. Keep code in its owning slice or module until the sharing threshold (`design-principles.md`) is met; some duplication is cheaper than coordinating a premature abstraction. Inside a module, share a model or state through the entity slice (flat), the `domain/` and ports (hexagonal module), or the entity slice contract (Clean).
 - Cross-module sharing is only for a stable, domain-independent primitive with identical semantics for every consumer, such as a small pure formatting or validation function. Low update frequency reduces coordination; it does not remove coupling. Agree on one owner and test the consumers when its contract changes.
 - Avoid a catch-all utility module or a single shared barrel, shared mutable state, and a business model whose meaning differs between modules. An intentionally shared domain model is a separate shared-kernel decision that requires coordination between its owners.
 - Place a cross-module primitive in `src/shared/<slice>/`, alongside `modules/` and `hosts/`. Name the slice with a singular noun or noun phrase in kebab-case (for example `text-normalization`), expose its supported API through its own `index.ts`, and keep unrelated primitives in separate shared slices. A shared slice is a grouping of shared code, not another hexagon, feature slice, or Clean layer stack.
 - Create a shared slice only for a present need, not in advance. Before adding one, adapt the boundary checks and verify that allowed shared imports pass while cross-module and cross-feature imports still fail. Keep a hexagon independent of technology-specific helpers: only adapters and hosts may use them.
-- In a single-module application, `src/shared/` is optional. Keep business models and state shared by feature slices in the entity slice (flat and Clean) or in the hexagon (hexagonal), and keep helpers local until multiple consumers need the same stable, domain-independent primitive; the layout above then also applies.
+- The same rules apply in a single-module application, where `src/shared/` is optional.
 
 ## Grow or shrink
 
@@ -156,6 +159,18 @@ Prefer the first pattern that works. The patterns are the same for every inner s
 | Several modules need the same stable primitive       | Add a narrow shared slice in `src/shared/<slice>/`; adapt the boundary checks (see Shared code)                                          |
 
 Move code in its own change, without behavior edits. A module or slice is a code boundary, not a deployment boundary, and not automatically a self-contained system (SCS): a separately deployed system would also own its data and UI and integrate through stable APIs or messages.
+
+### From global technical folders
+
+To move a codebase organized by `controllers/`, `services/`, and `repositories/`, go one capability at a time and release between steps:
+
+1. Pick a capability that changes often and has few callers. Lock its behavior with characterization tests at its entry point, such as the route.
+2. Create its slice and move only its code there: handler, rule, query, and tests. Copy the part of a shared service it uses rather than importing the whole service, then give a rule used by several slices one owner in an entity slice.
+3. Point the route at the slice and delete the old code path in the same change, so there are never two owners.
+4. Add the import rules for the new slice, and forbid new files in the old folders.
+5. Repeat. Delete each technical folder once empty; introduce modules only when two are identified.
+
+Leave stable code that nobody changes where it is. Stop when the remaining code costs less to keep than to move.
 
 ## Parallel work
 
@@ -236,4 +251,37 @@ export { GetProductsView } from "./get-products";
 
 The catalog view declares the `actionSlot` prop and knows no bookmark. The host creates the bookmark store once, fills the slots with `ToggleBookmarkButton`, and mounts `Main` under `StrictMode` behind a root-element guard; the full host code is in `architecture-style-flat-examples.md` (Transaction script) and `architecture-style-hexagonal-examples.md`.
 
+When a module needs behavior from another, the consumer declares what it needs in its own words, and the host connects both. In a hexagonal or Clean module, the function type becomes a driven port or a gateway boundary; the rest is the same.
+
+```ts
+// modules/checkout/place-order/place-order.ts: knows nothing about pricing
+export type GetUnitPrice = (productId: string) => Promise<{ amountCents: number }>;
+
+export const placeOrder = async (input: PlaceOrderInput, getUnitPrice: GetUnitPrice) => {
+	const { amountCents } = await getUnitPrice(input.productId);
+	// ...total and store
+};
+
+// hosts/http/get-unit-price.ts: the only file that knows both modules; maps, decides nothing
+import type { GetUnitPrice } from "../../modules/checkout";
+import { quotePrice } from "../../modules/pricing";
+
+export const getUnitPrice: GetUnitPrice = async (productId) => {
+	const quote = await quotePrice({ quantity: 1, sku: productId });
+
+	return { amountCents: quote.totalCents };
+};
+```
+
+`checkout` exports `GetUnitPrice` from its `index.ts` for the host. Test `placeOrder` with a fake, and the adapter against the real `quotePrice`, so a change in `pricing` fails there.
+
 If `catalog` later becomes hexagonal, its `index.ts` also exports a use case and an adapter, `hosts/web/index.tsx` builds them, and `bookmark` does not change.
+
+## Resources
+
+Optional background: consult these only when in doubt about a rule above, which takes precedence.
+
+- Reference implementations: https://github.com/adbayb/vertical-slice-architecture, https://github.com/adbayb/hexagonal-architecture, and https://github.com/adbayb/clean-architecture
+- Vertical slices by Jimmy Bogard: https://www.jimmybogard.com/vertical-slice-architecture/
+- Modular monolith: https://www.kamilgrzybek.com/blog/posts/modular-monolith-primer
+- Bounded context: https://martinfowler.com/bliki/BoundedContext.html

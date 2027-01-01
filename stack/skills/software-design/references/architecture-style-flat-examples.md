@@ -6,24 +6,117 @@ Worked code for the patterns in `architecture-style-flat.md`. Load this file onl
 
 ```ts
 // cancel-order/cancel-order.ts
-export type CancelOrderInput = Readonly<{ orderId: string }>;
+export type CancelOrderInput = Readonly<{ customerId: string; orderId: string }>;
 
 export const cancelOrder = async (input: CancelOrderInput, database: Database): Promise<void> => {
 	// Both writes succeed or fail together, and the row lock blocks a concurrent shipment.
 	await database.transaction(async (transaction) => {
 		const order = await transaction.getOrderForUpdate(input.orderId);
 
-		if (!order) {
-			throw new Error(`Order ${input.orderId} does not exist`);
+		// Another customer's order looks missing, so callers cannot probe for identifiers.
+		if (!order || order.customerId !== input.customerId) {
+			throw new OrderNotFoundError(input.orderId);
 		}
 
 		if (order.status !== "pending") {
-			throw new Error("Only a pending order can be cancelled");
+			throw new OrderNotPendingError(order.id);
 		}
 
 		await transaction.updateOrder(order.id, { status: "cancelled" });
 		await transaction.releaseStock(order.items);
 	});
+};
+
+// The handler maps each named failure to a status, such as 404 and 409.
+export class OrderNotFoundError extends Error {
+	public override readonly name = "OrderNotFoundError";
+
+	public constructor(orderId: string) {
+		super(`Order ${orderId} does not exist`);
+	}
+}
+
+export class OrderNotPendingError extends Error {
+	public override readonly name = "OrderNotPendingError";
+
+	public constructor(orderId: string) {
+		super(`Order ${orderId} is not pending`);
+	}
+}
+```
+
+```ts
+// cancel-order/cancel-order-handler.ts: HTTP in and out, no rule
+type CancelOrderDependencies = Readonly<{
+	authenticate: (request: Request) => Promise<Readonly<{ customerId: string }> | undefined>;
+	database: Database;
+}>;
+
+export const cancelOrderHandler = async (
+	request: Request,
+	orderId: string,
+	{ authenticate, database }: CancelOrderDependencies,
+): Promise<Response> => {
+	const caller = await authenticate(request);
+
+	if (!caller) {
+		return Response.json({ code: "unauthenticated" }, { status: 401 });
+	}
+
+	try {
+		await cancelOrder({ customerId: caller.customerId, orderId }, database);
+
+		return new Response(undefined, { status: 204 });
+	} catch (error: unknown) {
+		if (error instanceof OrderNotFoundError) {
+			return Response.json({ code: "order-not-found" }, { status: 404 });
+		}
+
+		if (error instanceof OrderNotPendingError) {
+			return Response.json({ code: "order-not-pending" }, { status: 409 });
+		}
+
+		// Unexpected: the host logs it and answers 500.
+		throw error;
+	}
+};
+
+// hosts/http/config.ts: the only reader of the environment
+export const getConfig = (environment: Readonly<Record<string, string | undefined>>) => {
+	const { DATABASE_URL: databaseUrl } = environment;
+
+	if (!databaseUrl) {
+		throw new Error("DATABASE_URL is required");
+	}
+
+	return { databaseUrl };
+};
+
+// hosts/http/index.ts: composition root
+const config = getConfig(process.env);
+const database = createDatabase(config.databaseUrl);
+const CANCEL_ORDER_PATH = /^\/orders\/([^/]+)\/cancel$/u;
+
+const route = async (request: Request): Promise<Response> => {
+	const [, orderId] = CANCEL_ORDER_PATH.exec(new URL(request.url).pathname) ?? [];
+
+	return request.method === "POST" && orderId
+		? cancelOrderHandler(request, orderId, { authenticate, database })
+		: Response.json({ code: "not-found" }, { status: 404 });
+};
+
+export default {
+	async fetch(request: Request): Promise<Response> {
+		const correlationId = crypto.randomUUID();
+
+		try {
+			return await route(request);
+		} catch (error: unknown) {
+			logger.error({ correlationId, error, event: "request-failed" });
+
+			return Response.json({ code: "internal", correlationId }, { status: 500 });
+		}
+	},
 };
 ```
 
@@ -132,10 +225,11 @@ test("should remove an item that is already saved", () => {
 type RefundableOrder = Readonly<{
 	deliveredAt: Date | undefined;
 	isFinalSale: boolean;
-	total: number;
+	/** Amount in cents, so refunds stay exact. */
+	totalCents: number;
 }>;
 type RefundDecision =
-	| Readonly<{ amount: number; type: "approved" }>
+	| Readonly<{ amountCents: number; type: "approved" }>
 	| Readonly<{ reason: "final-sale" | "too-late"; type: "rejected" }>;
 
 const REFUND_WINDOW_DAYS = 30;
@@ -143,7 +237,7 @@ const DAY_MS = 86_400_000;
 
 export const decideRefund = (order: RefundableOrder, now: Date): RefundDecision => {
 	if (!order.deliveredAt) {
-		return { amount: order.total, type: "approved" };
+		return { amountCents: order.totalCents, type: "approved" };
 	}
 
 	if (order.isFinalSale) {
@@ -154,7 +248,7 @@ export const decideRefund = (order: RefundableOrder, now: Date): RefundDecision 
 
 	return daysSinceDelivery > REFUND_WINDOW_DAYS
 		? { reason: "too-late", type: "rejected" }
-		: { amount: order.total, type: "approved" };
+		: { amountCents: order.totalCents, type: "approved" };
 };
 
 // refund-order/refund-order.ts: load, decide, store
@@ -162,7 +256,8 @@ export const refundOrder = async ({ orderId, now }: RefundOrderInput, orders: Or
 	const decision = decideRefund(await orders.get(orderId), now);
 
 	if (decision.type === "approved") {
-		await orders.createRefund(orderId, decision.amount);
+		// Unique per order in storage: a retry or a concurrent call cannot refund twice.
+		await orders.createRefund(orderId, decision.amountCents);
 	}
 
 	return decision;
@@ -175,6 +270,7 @@ export const refundOrder = async ({ orderId, now }: RefundOrderInput, orders: Or
 // order/order.ts: entity slice, the only place that knows the lifecycle
 export type Order = Readonly<{
 	id: string;
+	customerId: string;
 	items: readonly OrderItem[];
 	status: "cancelled" | "pending" | "shipped";
 }>;
@@ -191,17 +287,18 @@ export const ship = (order: Order): Order => {
 	return { ...order, status: "shipped" };
 };
 
+// `OrderNotPendingError` moves here with the rule it reports.
 const assertPending = ({ id, status }: Order) => {
 	if (status !== "pending") {
-		throw new Error(`Order ${id} is ${status}, not pending`);
+		throw new OrderNotPendingError(id);
 	}
 };
 
 // cancel-order/cancel-order.ts: the body of the database transaction
 const order = await transaction.getOrderForUpdate(input.orderId);
 
-if (!order) {
-	throw new Error(`Order ${input.orderId} does not exist`);
+if (!order || order.customerId !== input.customerId) {
+	throw new OrderNotFoundError(input.orderId);
 }
 
 const cancelled = cancel(order);

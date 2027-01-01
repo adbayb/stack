@@ -6,7 +6,7 @@ Architecture answers three separate questions. Answer them in order:
 2. **Which slices exist?** A slice is one capability, or one entity that several capabilities share. Every project has slices.
 3. **How is each module or slice built inside?** Choose its inner style: flat, hexagonal, or Clean.
 
-Modules and slices organize code; inner styles protect rules from technology. They are not alternatives: the first two answers follow the same rules whatever the third one is, and each module or slice can pick its own style. `architecture-modules-and-slices.md` owns questions 1 and 2; this file owns question 3. Names below illustrate boundaries; apply the project's conventions (`code-language-conventions.md`).
+Modules and slices organize code; inner styles protect rules from technology. They are not alternatives: the first two answers follow the same rules whatever the third one is, and each module or slice can pick its own style. `architecture-modules-and-slices.md` owns questions 1 and 2; this file owns question 3. Names below illustrate boundaries; apply the project's conventions (`code-style.md`).
 
 ## One skeleton for every style
 
@@ -88,3 +88,11 @@ The three reference repositories implement a similar catalog with the same `cata
 - Do not share a database-shaped type across slices. Map at each boundary.
 - Do not add an event bus, CQRS, or a microservice split until a slice outgrows in-process calls (Gall's Law: evolve from a working simple system).
 - Do not present Clean layers as enterprise grade by themselves: operational and security requirements still need their own solutions.
+
+## Resources
+
+Optional background: consult these only when in doubt about a rule above, which takes precedence.
+
+- Reference implementations of the same catalog: https://github.com/adbayb/vertical-slice-architecture (flat), https://github.com/adbayb/hexagonal-architecture, and https://github.com/adbayb/clean-architecture
+- Onion architecture: https://jeffreypalermo.com/2008/07/the-onion-architecture-part-1/
+- Self-contained systems: https://scs-architecture.org/

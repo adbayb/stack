@@ -1,6 +1,6 @@
 # Review Mode
 
-Load only in review mode (`SKILL.md` step 8). This file owns the review procedure, report, and fix policy; `review-checklist.md` owns the dimensions, evidence, severity, and scoring; the rule references own the design rules and win on conflicts. The report replaces the write-mode design note.
+Load only in review mode (`SKILL.md` step 6). This file owns the review procedure, report, and fix policy; `review-checklist.md` owns the dimensions, evidence, severity, and scoring; the rule references own the design rules and win on conflicts. The report replaces the write-mode design note.
 
 ## Steps
 
@@ -39,7 +39,7 @@ Present the `## Review findings` table below first. For a PR review, default to 
 - Fix order inside one file:
     1. Delete dead code.
     2. Narrow API using `design-api-surface.md`.
-    3. Reduce coupling using `design-cohesion-coupling.md`.
+    3. Reduce coupling using `design-principles.md`.
     4. Extract responsibilities (SRP).
     5. Replace repeated type switches with Strategy only for a present violation.
     6. Insert ports/adapters at I/O edges only for a present violation (hexagonal/clean modules; flat slices exempt).

@@ -1,6 +1,6 @@
 # Architecture Style: Flat
 
-The default inner style: a slice is one folder of plain files, without layers or ports. It follows the reference implementation at https://github.com/adbayb/vertical-slice-architecture (a TypeScript and React catalog: browse products, toggle bookmarks, list bookmarks). Names and files below are TypeScript; apply the target language's conventions (`code-language-conventions.md`). This reference is exempt from the line budget: keep it exhaustive.
+The default inner style: a slice is one folder of plain files, without layers or ports. It follows the reference implementation (Resources; a TypeScript and React catalog: browse products, toggle bookmarks, list bookmarks). Names and files below are TypeScript; apply the target language's conventions (`code-style.md`). This reference is exempt from the line budget: keep it exhaustive.
 
 `architecture-modules-and-slices.md` owns where slices live and how they interact, with or without modules. This file owns what a flat slice contains and which pattern it uses.
 
@@ -83,9 +83,11 @@ Ask what is hard in the slice. The first four patterns organize behavior; MVVM o
 
 A project mixes them freely: each slice takes the pattern it needs. A view with a few `useState` calls, a filter, or an open drawer needs no MVVM.
 
+Worked code for each pattern sits under its name in `architecture-style-flat-examples.md`. Load it only when building the first slice of that pattern or when a worked example is needed.
+
 ## Transaction script
 
-One procedure handles one request from start to end (https://martinfowler.com/eaaCatalog/transactionScript.html).
+One procedure handles one request from start to end.
 
 - Name the procedure after the slice. Validate the input, load data, calculate, store, and return, in that order and in one readable function.
 - Call the database or API directly or through a thin wrapper. Pass that call as a parameter when a test must replace it.
@@ -93,38 +95,30 @@ One procedure handles one request from start to end (https://martinfowler.com/ea
 - Extract a shared subtask as a helper function in the same slice, not as a service layer.
 - The pattern alone does not make a multi-step write atomic: open a database transaction when the steps must succeed together.
 
-Worked code for this pattern (a backend command with explicit I/O, and a UI command and query over a shared in-memory store as in the reference): `architecture-style-flat-examples.md` (Transaction script). Load it only when building the first slice of this pattern or when a worked example is needed.
-
 The store documents items oldest to newest. That order is a convention both bookmark handlers rely on (the command appends, the query reverses), not a guarantee the store enforces; a scenario test across both feature slices in the module protects it. Changing the entity slice affects both consumers, while changing one view or handler affects only its own slice except for the stored order.
 
 ## Functional core
 
-The procedure keeps its order, but its decision moves to a pure function in the same slice: load, decide, store (https://www.destroyallsoftware.com/screencasts/catalog/functional-core-imperative-shell).
+The procedure keeps its order, but its decision moves to a pure function in the same slice: load, decide, store.
 
 - The core receives everything it needs as plain values, the current time included, and returns a decision as data. It performs nothing.
 - The procedure around it does the I/O and contains no branch of the rule.
 - Test each case on the core without doubles, then the procedure once per outcome.
 
-Worked code for this pattern: `architecture-style-flat-examples.md` (Functional core). Load it only when building the first slice of this pattern or when a worked example is needed.
-
 ## Domain model
 
 When cancelling, shipping, and editing an order all check its status, give the rule one owner: pure functions or a class in the entity slice. Each feature slice stays a short procedure that loads, asks the model, and stores.
-
-Worked code for this pattern: `architecture-style-flat-examples.md` (Domain model). Load it only when building the first slice of this pattern or when a worked example is needed.
 
 The model knows no database, framework, or JSON shape. Test it without any setup.
 
 ## Pipeline
 
-Data flows through small steps, each reading the output of the previous one (https://www.enterpriseintegrationpatterns.com/patterns/messaging/PipesAndFilters.html). Use it when the data does not fit in memory, or when a script turns into a list of transformations. For a few in-memory items, chained array methods are enough.
+Data flows through small steps, each reading the output of the previous one. Use it when the data does not fit in memory, or when a script turns into a list of transformations. For a few in-memory items, chained array methods are enough.
 
 - Keep each step a function with one input and one output; keep reading and writing at the two ends.
 - Stream and write in batches, so memory use does not grow with the input.
 - Decide what an invalid item does. Here it is reported and the others continue; when the import must be all or nothing, use one transaction instead.
 - Make the write idempotent, such as an upsert by key, so a failed run can start again.
-
-Worked code for this pattern: `architecture-style-flat-examples.md` (Pipeline). Load it only when building the first slice of this pattern or when a worked example is needed.
 
 ## MVVM
 
@@ -136,20 +130,18 @@ The reference repository has no MVVM slice; these rules are this skill's own.
 - In React, a pure reducer, a function deriving the displayed values, and a thin hook are enough: no observable library or base class.
 - It also fits the web adapters that drive a hexagon (`architecture-style-hexagonal.md`). In Clean, the presenter already produces a view model: do not add a second one for output formatting.
 
-Worked code for this pattern: `architecture-style-flat-examples.md` (MVVM). Load it only when building the first slice of this pattern or when a worked example is needed.
-
 ## Other patterns
 
 These come up often but need no pattern of their own in a flat slice:
 
-| Pattern                 | Use instead                                                                                                                                  |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| MVC                     | The handler or view with its behavior already splits these roles; keep a framework's own MVC conventions                                     |
-| MVP                     | MVVM in a flat slice; Clean has presenters                                                                                                   |
-| Active Record           | Follow the framework when it is built on it, with rules shared by operations on the record; do not add it otherwise                          |
-| State machine           | A union of statuses with guarded transitions, in the domain model or the viewmodel; a library only when nested or parallel states exist      |
-| CQRS                    | Queries and commands are already separate slices; a separate read model needs a measured problem                                             |
-| Saga or workflow engine | Idempotency and recovery rules of `design-cohesion-coupling.md` and `design-api-surface.md`; an engine only when steps must survive restarts |
+| Pattern                 | Use instead                                                                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| MVC                     | The handler or view with its behavior already splits these roles; keep a framework's own MVC conventions                                |
+| MVP                     | MVVM in a flat slice; Clean has presenters                                                                                              |
+| Active Record           | Follow the framework when it is built on it, with rules shared by operations on the record; do not add it otherwise                     |
+| State machine           | A union of statuses with guarded transitions, in the domain model or the viewmodel; a library only when nested or parallel states exist |
+| CQRS                    | Queries and commands are already separate slices; a separate read model needs a measured problem                                        |
+| Saga or workflow engine | Idempotency and recovery rules of `design-principles.md` and `design-api-surface.md`; an engine only when steps must survive restarts   |
 
 ## Grow
 
@@ -164,3 +156,14 @@ Change only the slice that hurts; its neighbors and the host keep using the same
 | View state is the hard part                                | MVVM                                                                                                   |
 | I/O must be replaceable, or several drivers call the rules | Put a hexagon inside the slice, or the module when slices share it (`architecture-style-hexagonal.md`) |
 | At least two Clean signals are present                     | Apply `architecture-style-clean.md` to the module                                                      |
+
+## Resources
+
+Optional background: consult these only when in doubt about a rule above, which takes precedence.
+
+- Reference implementation: https://github.com/adbayb/vertical-slice-architecture
+- Transaction script: https://martinfowler.com/eaaCatalog/transactionScript.html
+- Domain model: https://martinfowler.com/eaaCatalog/domainModel.html
+- Functional core: https://www.destroyallsoftware.com/screencasts/catalog/functional-core-imperative-shell
+- Pipes and filters: https://www.enterpriseintegrationpatterns.com/patterns/messaging/PipesAndFilters.html
+- MVVM: https://learn.microsoft.com/en-us/dotnet/architecture/maui/mvvm

@@ -691,3 +691,56 @@ const renderBookmarkAction = ({ id, title }: { id: string; title: string }) => (
 ```
 
 Runtime flow (not source dependencies): view, controller, interactor, gateway, data source; results return as `Result` to the interactor, which pushes output data to the presenter, which updates the view model.
+
+## HTTP driver
+
+The entity, use case, controller, and presenter stay unchanged. Add `http` to the folders the recipe checks allow under `frameworks/`, and create the stateful objects per request.
+
+```ts
+// get-products/frameworks/http/get-products-route.ts: replaces the hook and the view
+export const createGetProductsRoute = (entityGateway: ProductEntityGatewayBoundary) => {
+	return async (request: Request): Promise<Response> => {
+		const { searchParams } = new URL(request.url);
+		const query = searchParams.get("query") ?? "";
+		const sort = searchParams.get("sort") ?? "default";
+
+		// isSort is a type guard over the allowed values.
+		if (!isSort(sort)) {
+			return Response.json({ code: "invalid-search" }, { status: 400 });
+		}
+
+		const viewModels: GetProductsViewModel[] = [];
+
+		const presenter = new GetProductsPresenter((viewModel) => {
+			viewModels.push(viewModel);
+		});
+
+		const interactor = new GetProductsInteractor(entityGateway, presenter);
+
+		await new GetProductsController(interactor).execute({ query, sort });
+
+		// The pending state comes first; only the last one is the answer.
+		const viewModel = viewModels.at(-1);
+
+		if (viewModel?.type !== "success") {
+			return Response.json({ code: "catalog-unavailable" }, { status: 503 });
+		}
+
+		const { errors, products } = viewModel.payload;
+
+		return Response.json(
+			{ errors, products },
+			{ status: errors.length > 0 && products.length === 0 ? 503 : 200 },
+		);
+	};
+};
+
+// product/frameworks/http/create-product-entity-gateway.ts: exported by product/index.ts for the host
+export const createProductEntityGateway = (): ProductEntityGatewayBoundary => {
+	return new ProductEntityGateway(new ProductDummyJsonDataSource());
+};
+```
+
+The slice `index.ts` also exports the React provider. When the server must not load React, expose the route and the factory through a separate server entry point of the module, and allow it in the boundary checks.
+
+When the API needs another output format than the web view, add a second presenter for it; do not branch inside the first. Authentication belongs in the route, and the caller travels in the input data so the interactor authorizes it.
