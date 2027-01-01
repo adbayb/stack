@@ -59,7 +59,7 @@ Ask when a wrong guess is costly; otherwise choose the sensible default and stat
 - New and rewritten code follows these rules, even when the surrounding code does not: do not copy its interpolated queries, swallowed errors, or boolean flags.
 - In a function you change, also parameterize any interpolated query already there, even when a new check restricts its input.
 - If this requires changing a shared contract (for example, `db.query` must accept parameters), change it, or stop and say what blocks it.
-- Report other existing problems instead of fixing them, and keep larger cleanups in a separate change.
+- Keep larger cleanups separate from the current change: report other existing problems instead of fixing them.
 
 ### 5. Make it clean, tested, secure
 
