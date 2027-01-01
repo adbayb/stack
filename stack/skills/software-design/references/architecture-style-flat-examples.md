@@ -1,12 +1,14 @@
 # Architecture Style: Flat Examples
 
-Worked code for the patterns in `architecture-style-flat.md`. Load this file only when building the first slice of a pattern or when a worked example is needed; the core reference rules suffice for edits inside an existing slice.
+Worked code for the patterns in `architecture-style-flat.md`, one example per pattern. Load this file only when building the first slice of a pattern or when a worked example is needed; the core reference rules suffice for edits inside an existing slice. Imports and obvious types are omitted.
 
 ## Transaction script
 
+A command behind HTTP: the behavior, then its transport handler.
+
 ```ts
 // cancel-order/cancel-order.ts
-export type CancelOrderInput = Readonly<{ customerId: string; orderId: string }>;
+type CancelOrderInput = Readonly<{ customerId: string; orderId: string }>;
 
 export const cancelOrder = async (input: CancelOrderInput, database: Database): Promise<void> => {
 	// Both writes succeed or fail together, and the row lock blocks a concurrent shipment.
@@ -27,7 +29,7 @@ export const cancelOrder = async (input: CancelOrderInput, database: Database): 
 	});
 };
 
-// The handler maps each named failure to a status, such as 404 and 409.
+// One named error per failure the handler maps; `OrderNotPendingError` has the same shape.
 export class OrderNotFoundError extends Error {
 	public override readonly name = "OrderNotFoundError";
 
@@ -36,22 +38,7 @@ export class OrderNotFoundError extends Error {
 	}
 }
 
-export class OrderNotPendingError extends Error {
-	public override readonly name = "OrderNotPendingError";
-
-	public constructor(orderId: string) {
-		super(`Order ${orderId} is not pending`);
-	}
-}
-```
-
-```ts
-// cancel-order/cancel-order-handler.ts: HTTP in and out, no rule
-type CancelOrderDependencies = Readonly<{
-	authenticate: (request: Request) => Promise<Readonly<{ customerId: string }> | undefined>;
-	database: Database;
-}>;
-
+// cancel-order/cancel-order-handler.ts: HTTP in and out, no rule; mounted by hosts/http
 export const cancelOrderHandler = async (
 	request: Request,
 	orderId: string,
@@ -81,107 +68,47 @@ export const cancelOrderHandler = async (
 	}
 };
 
-// hosts/http/config.ts: the only reader of the environment
-export const getConfig = (environment: Readonly<Record<string, string | undefined>>) => {
-	const { DATABASE_URL: databaseUrl } = environment;
+// hosts/http/index.ts: composition root, the only reader of the environment
+const { DATABASE_URL: databaseUrl } = process.env;
 
-	if (!databaseUrl) {
-		throw new Error("DATABASE_URL is required");
-	}
+if (!databaseUrl) {
+	throw new Error("DATABASE_URL is required");
+}
 
-	return { databaseUrl };
-};
-
-// hosts/http/index.ts: composition root
-const config = getConfig(process.env);
-const database = createDatabase(config.databaseUrl);
+const database = createDatabase(databaseUrl);
 const CANCEL_ORDER_PATH = /^\/orders\/([^/]+)\/cancel$/u;
 
-const route = async (request: Request): Promise<Response> => {
+export const handleRequest = async (request: Request): Promise<Response> => {
 	const [, orderId] = CANCEL_ORDER_PATH.exec(new URL(request.url).pathname) ?? [];
 
-	return request.method === "POST" && orderId
-		? cancelOrderHandler(request, orderId, { authenticate, database })
-		: Response.json({ code: "not-found" }, { status: 404 });
-};
+	if (request.method !== "POST" || !orderId) {
+		return Response.json({ code: "not-found" }, { status: 404 });
+	}
 
-export default {
-	async fetch(request: Request): Promise<Response> {
+	try {
+		return await cancelOrderHandler(request, orderId, { authenticate, database });
+	} catch (error: unknown) {
 		const correlationId = crypto.randomUUID();
 
-		try {
-			return await route(request);
-		} catch (error: unknown) {
-			logger.error({ correlationId, error, event: "request-failed" });
+		// The details go to the log, the caller only gets the id.
+		logger.error({ correlationId, error, event: "request-failed" });
 
-			return Response.json({ code: "internal", correlationId }, { status: 500 });
-		}
-	},
+		return Response.json({ code: "internal", correlationId }, { status: 500 });
+	}
 };
 ```
 
-A query calling an external service directly: no repository, port, or service layer.
+A query calling an external service directly, without a repository, port, or service layer:
 
 ```ts
-// get-products/get-products.ts: requests, validates, filters, sorts
-export type GetProductsInput = Readonly<{
-	query?: string;
-	sort?: ProductSort;
-}>;
-
-export type ProductSort = "ascending" | "default" | "descending";
-
+// get-products/get-products.ts
 const PRODUCTS_URL = "https://dummyjson.com/products/";
 const REQUEST_TIMEOUT_MS = 10_000;
 
-type CatalogGet = (input: string, init?: RequestInit) => Promise<Response> | Response;
-
-export class ProductCatalogUnavailableError extends Error {
-	public constructor(message: string, options?: ErrorOptions) {
-		super(message, options);
-		this.name = "ProductCatalogUnavailableError";
-	}
-}
-
-const toProduct = (input: unknown): Product => {
-	if (
-		typeof input !== "object" ||
-		input === null ||
-		!("id" in input) ||
-		!("title" in input) ||
-		!("price" in input) ||
-		!("thumbnail" in input) ||
-		typeof input.id !== "number" ||
-		typeof input.title !== "string" ||
-		typeof input.price !== "number" ||
-		typeof input.thumbnail !== "string" ||
-		("brand" in input && input.brand !== undefined && typeof input.brand !== "string")
-	) {
-		throw new Error("The product service returned an invalid product");
-	}
-
-	return {
-		id: String(input.id),
-		title: input.title,
-		brand: "brand" in input && typeof input.brand === "string" ? input.brand : undefined,
-		price: input.price,
-		thumbnail: input.thumbnail,
-	};
-};
-
-/**
- * Finds products from the catalog and applies title, brand, and price criteria.
- *
- * @param input - Search and sort criteria.
- * @param get - Fetch implementation used to request the catalog.
- * @returns Matching products in the requested order.
- */
 export const getProducts = async (
-	input: GetProductsInput = {},
-	get: CatalogGet = globalThis.fetch,
+	{ query = "", sort = "default" }: GetProductsInput = {},
+	get: CatalogGet = globalThis.fetch, // tests inject a fake
 ): Promise<readonly Product[]> => {
-	const { query = "", sort = "default" } = input;
-
 	try {
 		const response = await get(PRODUCTS_URL, {
 			signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -191,49 +118,59 @@ export const getProducts = async (
 			throw new Error(`The product service returned HTTP ${response.status}`);
 		}
 
-		const body: unknown = await response.json();
+		const term = query.trim().toLowerCase();
 
-		if (
-			typeof body !== "object" ||
-			body === null ||
-			!("products" in body) ||
-			!Array.isArray(body.products)
-		) {
-			throw new Error("The product service returned an invalid catalog");
+		const matching = toProducts(await response.json()).filter(({ title, brand = "" }) =>
+			[title, brand].some((text) => text.toLowerCase().includes(term)),
+		);
+
+		if (sort === "default") {
+			return matching;
 		}
 
-		const term = query.trim().toLocaleLowerCase("en-US");
-
-		const matching = body.products.map(toProduct).filter((product) => {
-			return (
-				product.title.toLocaleLowerCase("en-US").includes(term) ||
-				product.brand?.toLocaleLowerCase("en-US").includes(term) === true
-			);
-		});
-
-		if (sort === "ascending") {
-			return matching.toSorted((left, right) => {
-				return left.price - right.price;
-			});
-		}
-
-		if (sort === "descending") {
-			return matching.toSorted((left, right) => {
-				return right.price - left.price;
-			});
-		}
-
-		return matching;
+		return matching.toSorted((left, right) =>
+			sort === "ascending" ? left.price - right.price : right.price - left.price,
+		);
 	} catch (error: unknown) {
+		// Never an empty list: a failure must not look like "no product".
 		throw new ProductCatalogUnavailableError("The product catalog is unavailable", {
 			cause: error,
 		});
 	}
 };
+
+// The payload is `unknown` until every field read here is checked.
+const toProducts = (payload: unknown): readonly Product[] => {
+	if (!isRecord(payload) || !Array.isArray(payload.products)) {
+		throw new Error("The product service returned an invalid catalog");
+	}
+
+	return payload.products.map((item: unknown) => {
+		if (
+			!isRecord(item) ||
+			typeof item.id !== "number" ||
+			typeof item.title !== "string" ||
+			typeof item.price !== "number" ||
+			typeof item.thumbnail !== "string" ||
+			(item.brand !== undefined && typeof item.brand !== "string")
+		) {
+			throw new Error("The product service returned an invalid product");
+		}
+
+		const { id, title, brand, price, thumbnail } = item;
+
+		return { id: String(id), title, brand, price, thumbnail };
+	});
+};
+
+const isRecord = (input: unknown): input is Record<string, unknown> =>
+	typeof input === "object" && input !== null;
 ```
 
-```ts
-// bookmark/bookmark-store.ts: entity slice, state shared by the bookmark slices
+State shared by two slices: the store lives in the entity slice, the rule in the command, and the view only renders and forwards.
+
+```tsx
+// bookmark/bookmark-store.ts: entity slice
 export type BookmarkStore = Readonly<{
 	/** Returns the same reference until the next `set`. */
 	get: () => readonly Bookmark[];
@@ -250,10 +187,9 @@ export const createBookmarkStore = (): BookmarkStore => {
 		get: () => current,
 		set(bookmarks) {
 			current = bookmarks;
-
-			for (const listener of listeners) {
+			listeners.forEach((listener) => {
 				listener();
-			}
+			});
 		},
 		subscribe(listener) {
 			listeners.add(listener);
@@ -265,61 +201,38 @@ export const createBookmarkStore = (): BookmarkStore => {
 	};
 };
 
-// toggle-bookmark/toggle-bookmark.ts: load, decide, store
-type ToggleBookmarkInput = Readonly<{ item: Bookmark; store: BookmarkStore }>;
-
-export const toggleBookmark = (input: ToggleBookmarkInput) => {
-	const { item, store } = input;
+// toggle-bookmark/toggle-bookmark.ts
+export const toggleBookmark = ({ item, store }: ToggleBookmarkInput) => {
 	const bookmarks = store.get();
 
-	if (isBookmarked(bookmarks, item.id)) {
-		store.set(
-			bookmarks.filter((bookmark) => {
-				return bookmark.id !== item.id;
-			}),
-		);
-
-		return;
-	}
-
-	store.set([...bookmarks, item]);
+	store.set(
+		isBookmarked(bookmarks, item.id)
+			? bookmarks.filter((bookmark) => bookmark.id !== item.id)
+			: [...bookmarks, item],
+	);
 };
 
-export const isBookmarked = (bookmarks: readonly Bookmark[], id: Bookmark["id"]) => {
-	return bookmarks.some((bookmark) => {
-		return bookmark.id === id;
-	});
-};
+export const isBookmarked = (bookmarks: readonly Bookmark[], id: Bookmark["id"]) =>
+	bookmarks.some((bookmark) => bookmark.id === id);
 
-// get-bookmarks/get-bookmarks.ts: the query is a pure function, newest first
-type GetBookmarksInput = Readonly<{ bookmarks: readonly Bookmark[] }>;
+// get-bookmarks/get-bookmarks.ts: a pure query, newest first
+export const getBookmarks = ({ bookmarks }: GetBookmarksInput) => bookmarks.toReversed();
 
-export const getBookmarks = (input: GetBookmarksInput): readonly Bookmark[] => {
-	return input.bookmarks.toReversed();
-};
-```
-
-```tsx
-// toggle-bookmark/toggle-bookmark-button.tsx: renders and forwards
-export const ToggleBookmarkButton = (props: ToggleBookmarkButtonProps) => {
-	const { id, title, store } = props;
+// toggle-bookmark/toggle-bookmark-button.tsx
+export const ToggleBookmarkButton = ({ id, title, store }: ToggleBookmarkButtonProps) => {
 	const bookmarks = useSyncExternalStore(store.subscribe, store.get, store.get);
-	const isSaved = isBookmarked(bookmarks, id);
 
 	return (
 		<Button
 			onPress={() => {
 				toggleBookmark({ item: { id, title }, store });
 			}}
-			variant={isSaved ? "secondary" : "primary"}
 		>
-			{isSaved ? "Remove" : "Bookmark"}
+			{isBookmarked(bookmarks, id) ? "Remove" : "Bookmark"}
 		</Button>
 	);
 };
-```
 
-```ts
 // toggle-bookmark/toggle-bookmark.test.ts: a real store, no doubles
 test("should remove an item that is already saved", () => {
 	const store = createBookmarkStore();
@@ -335,34 +248,25 @@ test("should remove an item that is already saved", () => {
 ## Functional core
 
 ```ts
-// refund-order/decide-refund.ts: every case, no I/O
-type RefundableOrder = Readonly<{
-	deliveredAt: Date | undefined;
-	isFinalSale: boolean;
-	/** Amount in cents, so refunds stay exact. */
-	totalCents: number;
-}>;
+// refund-order/decide-refund.ts: every case, no I/O, the current time passed in
 type RefundDecision =
 	| Readonly<{ amountCents: number; type: "approved" }>
 	| Readonly<{ reason: "final-sale" | "too-late"; type: "rejected" }>;
 
-const REFUND_WINDOW_DAYS = 30;
-const DAY_MS = 86_400_000;
+const REFUND_WINDOW_MS = 30 * 86_400_000;
 
 export const decideRefund = (order: RefundableOrder, now: Date): RefundDecision => {
-	if (!order.deliveredAt) {
-		return { amountCents: order.totalCents, type: "approved" };
-	}
+	const { deliveredAt, isFinalSale, totalCents } = order;
 
-	if (order.isFinalSale) {
+	if (deliveredAt && isFinalSale) {
 		return { reason: "final-sale", type: "rejected" };
 	}
 
-	const daysSinceDelivery = (now.getTime() - order.deliveredAt.getTime()) / DAY_MS;
+	if (deliveredAt && now.getTime() - deliveredAt.getTime() > REFUND_WINDOW_MS) {
+		return { reason: "too-late", type: "rejected" };
+	}
 
-	return daysSinceDelivery > REFUND_WINDOW_DAYS
-		? { reason: "too-late", type: "rejected" }
-		: { amountCents: order.totalCents, type: "approved" };
+	return { amountCents: totalCents, type: "approved" };
 };
 
 // refund-order/refund-order.ts: load, decide, store
@@ -389,15 +293,10 @@ export const refundOrder = async (
 
 ## Domain model
 
-```ts
-// order/order.ts: entity slice, the only place that knows the lifecycle
-export type Order = Readonly<{
-	id: string;
-	customerId: string;
-	items: readonly OrderItem[];
-	status: "cancelled" | "pending" | "shipped";
-}>;
+Once shipping needs the same status rule as `cancelOrder` above, the rule and its error move to the entity slice:
 
+```ts
+// order/order.ts: the only place that knows the lifecycle
 export const cancel = (order: Order): Order => {
 	assertPending(order);
 
@@ -410,20 +309,13 @@ export const ship = (order: Order): Order => {
 	return { ...order, status: "shipped" };
 };
 
-// `OrderNotPendingError` moves here with the rule it reports.
 const assertPending = ({ id, status }: Order) => {
 	if (status !== "pending") {
 		throw new OrderNotPendingError(id);
 	}
 };
 
-// cancel-order/cancel-order.ts: the body of the database transaction
-const order = await transaction.getOrderForUpdate(input.orderId);
-
-if (!order || order.customerId !== input.customerId) {
-	throw new OrderNotFoundError(input.orderId);
-}
-
+// cancel-order/cancel-order.ts: after the same lock and ownership check
 const cancelled = cancel(order);
 
 await transaction.updateOrder(cancelled.id, { status: cancelled.status });
@@ -434,58 +326,42 @@ await transaction.releaseStock(cancelled.items);
 
 ```ts
 // import-products/import-products.ts
-type ProductRow = Readonly<{ priceCents: number; sku: string }>;
-type RejectedLine = Readonly<{ line: string; lineNumber: number }>;
-type UpsertProducts = (rows: readonly ProductRow[]) => Promise<void>;
-
-const BATCH_SIZE = 500;
-
 type ImportProductsInput = Readonly<{
 	lines: AsyncIterable<string>;
 	/** Called once per invalid line, so rejected lines never accumulate in memory. */
-	onRejectedLine: (rejected: RejectedLine) => void;
+	onRejectedLine: (line: string, lineNumber: number) => void;
 	/** Must upsert by `sku`: a failed import is run again from the start. */
-	upsertProducts: UpsertProducts;
+	upsertProducts: (rows: readonly ProductRow[]) => Promise<void>;
 }>;
 
+const BATCH_SIZE = 500;
+
 export const importProducts = async (input: ImportProductsInput) => {
-	const { lines, onRejectedLine, upsertProducts } = input;
 	let importedCount = 0;
 
-	for await (const batch of toBatches(parseRows(lines, onRejectedLine), BATCH_SIZE)) {
-		await upsertProducts(batch);
+	for await (const batch of toBatches(parseRows(input), BATCH_SIZE)) {
+		await input.upsertProducts(batch);
 		importedCount += batch.length;
 	}
 
 	return { importedCount };
 };
 
-async function* parseRows(
-	lines: AsyncIterable<string>,
-	onRejectedLine: ImportProductsInput["onRejectedLine"],
-): AsyncGenerator<ProductRow> {
+async function* parseRows({ lines, onRejectedLine }: ImportProductsInput) {
 	let lineNumber = 0;
 
 	for await (const line of lines) {
+		const row = toProductRow(line); // pure; undefined when the line is invalid
+
 		lineNumber += 1;
 
-		const [sku, price = ""] = line.split(";");
-		const priceCents = toCents(price);
-
-		if (sku && priceCents !== undefined) {
-			yield { priceCents, sku };
+		if (row) {
+			yield row;
 		} else {
-			onRejectedLine({ line, lineNumber });
+			onRejectedLine(line, lineNumber);
 		}
 	}
 }
-
-// Reads digits only, so "", "1e9", "-1", and "Infinity" are rejected and no rounding happens.
-const toCents = (price: string) => {
-	const [, units, decimals = ""] = /^(\d{1,9})(?:\.(\d{1,2}))?$/u.exec(price) ?? [];
-
-	return units === undefined ? undefined : Number(units) * 100 + Number(decimals.padEnd(2, "0"));
-};
 
 async function* toBatches<Item>(items: AsyncIterable<Item>, size: number) {
 	let batch: Item[] = [];
@@ -507,11 +383,8 @@ async function* toBatches<Item>(items: AsyncIterable<Item>, size: number) {
 
 ## MVVM
 
-```ts
-// request-leave/request-leave.ts: model
-export type RequestLeaveInput = Readonly<{ startDate: string; endDate: string }>;
-export type CreateLeave = (input: RequestLeaveInput) => Promise<void>;
-
+```tsx
+// request-leave/request-leave.ts: model, a transaction script with its rule
 export const requestLeave = async (input: RequestLeaveInput, createLeave: CreateLeave) => {
 	const problem = findLeaveProblem(input);
 
@@ -532,16 +405,15 @@ export const findLeaveProblem = ({ startDate, endDate }: RequestLeaveInput) => {
 };
 
 // request-leave/request-leave-view-model.ts: view state, no React and no I/O
-export type RequestLeaveState = Readonly<{
+type RequestLeaveState = Readonly<{
 	draft: RequestLeaveInput;
 	history: readonly RequestLeaveInput[];
 	status: "editing" | "failed" | "saved" | "saving";
 }>;
 
-export type RequestLeaveAction =
+type RequestLeaveAction =
 	| Readonly<{ change: Partial<RequestLeaveInput>; type: "changed" }>
-	| Readonly<{ status: "failed" | "saved"; type: "settled" }>
-	| Readonly<{ type: "submitted" }>
+	| Readonly<{ status: "failed" | "saved" | "saving"; type: "progressed" }>
 	| Readonly<{ type: "undone" }>;
 
 export const initialRequestLeaveState: RequestLeaveState = {
@@ -554,7 +426,7 @@ export const reduceRequestLeave = (
 	state: RequestLeaveState,
 	action: RequestLeaveAction,
 ): RequestLeaveState => {
-	if (action.type === "settled") {
+	if (action.type === "progressed") {
 		return { ...state, status: action.status };
 	}
 
@@ -563,60 +435,52 @@ export const reduceRequestLeave = (
 		return state;
 	}
 
-	switch (action.type) {
-		case "changed":
-			return {
+	return action.type === "changed"
+		? {
 				draft: { ...state.draft, ...action.change },
 				history: [...state.history, state.draft],
 				status: "editing",
-			};
-		case "submitted":
-			return { ...state, status: "saving" };
-		case "undone":
-			return {
+			}
+		: {
 				draft: state.history.at(-1) ?? state.draft,
 				history: state.history.slice(0, -1),
 				status: "editing",
 			};
-	}
 };
 
 export const toRequestLeaveViewModel = ({ draft, history, status }: RequestLeaveState) => {
-	const problem = findLeaveProblem(draft);
+	const problem = findLeaveProblem(draft); // the rule stays in the model
 	const isEditable = status === "editing" || status === "failed";
 
 	return {
 		...draft,
 		canSubmit: isEditable && problem === undefined,
 		canUndo: status !== "saving" && history.length > 0,
-		message:
-			problem === "end-before-start" ? "The end date cannot be before the start date." : "",
+		message: problem === "end-before-start" ? "The end date is before the start date." : "",
 		status,
 	};
 };
 
-// request-leave/use-request-leave.ts: binding, the only file that knows React and the I/O callback
+// request-leave/use-request-leave.ts: binds the viewmodel to React and the I/O callback
 export const useRequestLeave = (createLeave: CreateLeave) => {
 	const [state, dispatch] = useReducer(reduceRequestLeave, initialRequestLeaveState);
 
 	const submit = async () => {
-		dispatch({ type: "submitted" });
+		dispatch({ status: "saving", type: "progressed" });
 
 		try {
 			await requestLeave(state.draft, createLeave);
-			dispatch({ status: "saved", type: "settled" });
+			dispatch({ status: "saved", type: "progressed" });
 		} catch {
-			dispatch({ status: "failed", type: "settled" });
+			dispatch({ status: "failed", type: "progressed" });
 		}
 	};
 
 	return { dispatch, submit, viewModel: toRequestLeaveViewModel(state) };
 };
-```
 
-```tsx
-// request-leave/request-leave-view.tsx: the host passes createLeave
-export const RequestLeaveView = ({ createLeave }: { readonly createLeave: CreateLeave }) => {
+// request-leave/request-leave-view.tsx: renders and forwards, no decision
+export const RequestLeaveView = ({ createLeave }: RequestLeaveViewProps) => {
 	const { dispatch, submit, viewModel } = useRequestLeave(createLeave);
 
 	return (
@@ -633,7 +497,7 @@ export const RequestLeaveView = ({ createLeave }: { readonly createLeave: Create
 				}}
 				value={viewModel.startDate}
 			/>
-			{/* ...end date, undo button, and status */}
+			{/* ...end date, and an undo button enabled by viewModel.canUndo */}
 			<p role="alert">{viewModel.message}</p>
 			<button
 				disabled={!viewModel.canSubmit}
@@ -644,9 +508,7 @@ export const RequestLeaveView = ({ createLeave }: { readonly createLeave: Create
 		</form>
 	);
 };
-```
 
-```ts
 // request-leave/request-leave-view-model.test.ts: no rendering
 test("should restore the previous draft on undo", () => {
 	const changed = reduceRequestLeave(initialRequestLeaveState, {
