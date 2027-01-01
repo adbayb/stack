@@ -15,6 +15,12 @@ const TEST_LIKE_FILES = [
 	`**/*.{test,test-d}.{${JAVASCRIPT_LIKE_EXTENSIONS_AS_STRING}}`,
 ];
 
+// Both plugins type their presets with `eslint`, an optional peer that is not installed.
+type Preset = Pick<OxlintConfig, "rules">;
+
+const E18E_PRESET = e18ePlugin.configs.recommended as Preset;
+const PERFECTIONIST_PRESET = perfectionistPlugin["recommended-natural"] as Preset;
+
 const config = defineConfig({
 	categories: {
 		correctness: "error",
@@ -111,8 +117,8 @@ const config = defineConfig({
 		"unicorn",
 	],
 	rules: {
-		...e18ePlugin.configs.recommended.rules,
-		...perfectionistPlugin["recommended-natural"].rules,
+		...E18E_PRESET.rules,
+		...PERFECTIONIST_PRESET.rules,
 		...Object.fromEntries(
 			[
 				"sort-export-attributes",
