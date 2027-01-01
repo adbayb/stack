@@ -181,8 +181,9 @@ export abstract class EntityGateway<DataSource extends AnyRecord, Dto> {
 //   constructor(baseUrl), protected client { delete, get, post, put } returning
 //   Promise<Result<unknown>>; payloads carry an optional token (sent as a Bearer
 //   Authorization header) and, for post/put, a body serialized as JSON; status 204
-//   and 205 succeed with undefined; non-2xx responses, malformed JSON, and rejected
-//   fetches become failure(new DomainError("unavailable", ..., { cause }))
+//   and 205 succeed with undefined; each request has a timeout (AbortSignal.timeout);
+//   non-2xx responses, malformed JSON, and rejected or timed-out fetches become
+//   failure(new DomainError("unavailable", ..., { cause }))
 //   protected abstract toDto(input: unknown): Result<Dto>: validates before mapping
 
 // shared/frameworks/react: SHARED KERNEL (frameworks): the hook type and dependency injection

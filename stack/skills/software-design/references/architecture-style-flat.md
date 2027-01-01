@@ -96,8 +96,6 @@ One procedure handles one request from start to end.
 - Extract a shared subtask as a helper function in the same slice, not as a service layer.
 - The pattern alone does not make a multi-step write atomic: open a database transaction when the steps must succeed together.
 
-The store documents items oldest to newest. That order is a convention both bookmark handlers rely on (the command appends, the query reverses), not a guarantee the store enforces; a scenario test across both feature slices in the module protects it. Changing the entity slice affects both consumers, while changing one view or handler affects only its own slice except for the stored order.
-
 ## Functional core
 
 Purpose: isolate the hard rule of one procedure from its I/O, so every case is tested without doubles. It is the lightweight alternative to Hexagonal Architecture for a single procedure: the same protection of the rule, with a function call instead of ports and adapters. The trade-off is scope: it isolates one rule, while the procedure around it still depends on its I/O. Move to Hexagonal Architecture when the whole procedure must run without real I/O, or when several drivers or providers need it.

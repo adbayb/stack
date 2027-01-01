@@ -16,7 +16,7 @@ Use `eslint-plugin-boundaries` through Oxlint, rule `boundaries/dependencies` wi
 `src/architecture.test.ts` covers what path rules cannot express:
 
 1. Lint rules proven on probe files: each case writes an import, runs `oxlint -f json`, and expects a violation or none. Import-direction probes live in a temporary fixture tree; package and global probes live in the source tree and are deleted after each case, because lint override globs are relative to the real configuration.
-2. Slice recipe: required files exist (the slice entry point; the hook `frameworks/react/use-<feature>.ts` only when the slice has a `react/` folder, a `frameworks/http/<feature>-route.ts` when it has an `http/` one); lint labels both slice kinds `slice` and cannot tell a feature slice from an entity slice by path, so the test classifies a feature slice by the presence of its `use-cases/` folder; blocks contain `extends UseCaseInteractor<`, `extends Controller<`, `extends Presenter<`, `extends Entity<`, or `extends EntityGateway<` and no `constructor(`, and non-test files in `adapters/`, `use-cases/`, and `frameworks/http/` without a class are rejected (view-model type files excepted); entities have `public static create(`; gateways and data sources implement their boundary; a slice holds only the four layer folders; `frameworks/` holds only `data-sources` and the registered driver folders; feature slices never import each other.
+2. Slice recipe: required files exist (the slice entry point; the hook `frameworks/react/use-<feature>.ts` only when the slice has a `react/` folder, a `frameworks/http/<feature>-route.ts` when it has an `http/` one); lint labels both slice kinds `slice` and cannot tell a feature slice from an entity slice by path, so the test classifies a feature slice by the presence of its `use-cases/` folder; blocks contain `extends UseCaseInteractor<`, `extends Controller<`, `extends Presenter<`, `extends Entity<`, or `extends EntityGateway<` and no `constructor(`, and non-test files in `adapters/`, `use-cases/`, and `frameworks/http/` without a class are rejected (view-model type files excepted); entities have `public static create(`; gateways and data sources implement their boundary; a slice holds only the four layer folders; `frameworks/` holds only `data-sources` and the registered driver folders; feature slices never import each other, and an entity slice imports no other slice, which lint cannot check because both kinds share one label.
 3. Import graph rules over real sources, each with one valid and one invalid sample proving that the rule detects a violation.
 
 | Probe                                             | Forbidden |
@@ -26,6 +26,7 @@ Use `eslint-plugin-boundaries` through Oxlint, rule `boundaries/dependencies` wi
 | adapter to entity, framework to adapter           | no        |
 | use case to sibling `entities/<entity>-entity.ts` | no        |
 | use case to sibling `index.ts` or other internals | yes       |
+| entity slice to another entity slice              | yes       |
 | React file to sibling entity slice `index.ts`     | no        |
 | React file to sibling data source                 | yes       |
 | React file to its own data source                 | no        |

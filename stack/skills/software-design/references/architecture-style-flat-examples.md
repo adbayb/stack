@@ -172,7 +172,7 @@ State shared by two slices: the store lives in the entity slice, the rule in the
 ```tsx
 // bookmark/bookmark-store.ts: STORE: in the entity slice, holds state, knows no rule
 export type BookmarkStore = Readonly<{
-	/** Returns the same reference until the next `set`. */
+	/** Oldest first. Returns the same reference until the next `set`. */
 	get: () => readonly Bookmark[];
 	set: (bookmarks: readonly Bookmark[]) => void;
 	/** Calls the listener after each `set` and returns the function that stops it. */
@@ -244,6 +244,8 @@ test("should remove an item that is already saved", () => {
 	expect(store.get()).toStrictEqual([]);
 });
 ```
+
+Both handlers rely on the stored order (the command appends, the query reverses), and the store does not enforce it: protect it with a module scenario test across the two slices.
 
 ## Functional core
 

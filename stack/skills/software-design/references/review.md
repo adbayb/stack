@@ -15,7 +15,7 @@ Never install or upgrade dependencies or run releases while reviewing; dependenc
 
 ### 2. Detect
 
-Read `review-checklist.md` for the A-G dimension map, evidence, exemptions, and severity. Load the mapped references of every dimension in scope before writing the report, because the checklist only says where to look; apply their rules first, then the audit deltas.
+Read `review-checklist.md` for the A-G dimension map, evidence, exemptions, and severity. Load the mapped references of every dimension in scope, on the conditions it states, before writing the report, because the checklist only says where to look; apply their rules first, then the audit deltas.
 
 **Exhaustive depth.** A shallow pass is a failed review. Read every in-scope file in full, then run each dimension's evidence prompts against each file or module instead of skimming for obvious smells. For every Evidence bullet in `review-checklist.md`, record a finding, an explicit "checked, clean" with the evidence examined, or an inapplicability reason. Report every distinct root cause that meets the rules, including Minors and unresolved investigation questions that are not confirmed findings or scoring deductions, rather than only the top few. Before the report, run a second sweep over each dimension for missed items: unused exports, duplicated knowledge, error paths, untested changed contracts, cycles, naming drift, and dependency/config gaps. Do not pad: every row still needs evidence and a rule, and exemptions still apply.
 
