@@ -308,18 +308,28 @@ type Sort = Parameters<GetProductsPort["getProducts"]>[0]["sort"];
 
 const MAX_QUERY_LENGTH = 100; // longer than any product title, short enough to reject abuse
 
-export const createGetProductsRoute = (getProducts: GetProductsPort) => {
-	return async (request: Request): Promise<Response> => {
+export class GetProductsRoute {
+	private readonly getProducts: GetProductsPort;
+
+	public constructor(getProducts: GetProductsPort) {
+		this.getProducts = getProducts;
+	}
+
+	private static isSort(input: string): input is Sort {
+		return ["ascending", "default", "descending"].includes(input);
+	}
+
+	public async execute(request: Request): Promise<Response> {
 		const { searchParams } = new URL(request.url);
 		const query = searchParams.get("query") ?? "";
 		const sort = searchParams.get("sort") ?? "default";
 
-		if (query.length > MAX_QUERY_LENGTH || !isSort(sort)) {
+		if (query.length > MAX_QUERY_LENGTH || !GetProductsRoute.isSort(sort)) {
 			return Response.json({ code: "invalid-search" }, { status: 400 });
 		}
 
 		try {
-			return Response.json(await getProducts.getProducts({ query, sort }));
+			return Response.json(await this.getProducts.getProducts({ query, sort }));
 		} catch (error: unknown) {
 			if (error instanceof ProductCatalogUnavailableError) {
 				return Response.json({ code: "catalog-unavailable" }, { status: 503 });
@@ -327,16 +337,17 @@ export const createGetProductsRoute = (getProducts: GetProductsPort) => {
 
 			throw error;
 		}
-	};
-};
-
-const isSort = (input: string): input is Sort => {
-	return ["ascending", "default", "descending"].includes(input);
-};
+	}
+}
 
 // hosts/http/index.ts: same wiring as the web host, another driver
 const productDirectory = new DummyJsonProductDirectoryAdapter(globalThis.fetch.bind(globalThis));
-const getProductsRoute = createGetProductsRoute(new GetProducts(productDirectory));
+const getProductsRoute = new GetProductsRoute(new GetProducts(productDirectory));
+
+// Mount a closure, not the bare method, which would lose `this`.
+const routes = {
+	"GET /products": (request: Request) => getProductsRoute.execute(request),
+};
 ```
 
 Test the route with a controlled `GetProductsPort`: valid search, rejected sort, and unavailable catalog. Authentication belongs in the route, which passes the caller to the port as plain data; the use case decides what that caller may access.

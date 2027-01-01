@@ -339,8 +339,8 @@ export class ProductDummyJsonDataSource
 			return [result];
 		}
 
-		// isProductList and isProduct are type guards over `unknown`.
-		if (!isProductList(result.payload)) {
+		// isProductList and isProduct are private static type guards over `unknown`.
+		if (!ProductDummyJsonDataSource.isProductList(result.payload)) {
 			return [failure(new DomainError("unavailable", "DummyJSON returned no product list."))];
 		}
 
@@ -348,7 +348,7 @@ export class ProductDummyJsonDataSource
 	}
 
 	protected toDto(input: unknown) {
-		if (!isProduct(input)) {
+		if (!ProductDummyJsonDataSource.isProduct(input)) {
 			return failure(new DomainError("invalid", "DummyJSON returned a malformed product."));
 		}
 
@@ -486,7 +486,7 @@ export class GetProductsInteractor extends UseCaseInteractor<
 	}
 }
 
-// get-products/adapters/get-products-controller.ts
+// get-products/adapters/get-products-controller.ts: the reference also debounces a changed query here
 export class GetProductsController extends Controller<GetProductsInputData> {
 	public async execute(input: GetProductsInputData) {
 		await this.useCase.execute(input);
@@ -694,20 +694,29 @@ Runtime flow (not source dependencies): view, controller, interactor, gateway, d
 
 ## HTTP driver
 
-The entity, use case, controller, and presenter stay unchanged; `architecture-style-clean.md` (Frameworks) owns where the route and its entry point live.
+The reference has no HTTP driver; this one extends it in the same class style. The entity, use case, controller, and presenter stay unchanged; `architecture-style-clean.md` (Frameworks) owns where the route and its entry point live.
 
 ```ts
 // get-products/frameworks/http/get-products-route.ts: replaces the hook and the view
 const MAX_QUERY_LENGTH = 100; // longer than any search a person types, short enough to reject abuse
 
-export const createGetProductsRoute = (entityGateway: ProductEntityGatewayBoundary) => {
-	return async (request: Request): Promise<Response> => {
+export class GetProductsRoute {
+	private readonly entityGateway: ProductEntityGatewayBoundary;
+
+	public constructor(entityGateway: ProductEntityGatewayBoundary) {
+		this.entityGateway = entityGateway;
+	}
+
+	private static isSort(input: string): input is GetProductsInputData["sort"] {
+		return ["ascending", "default", "descending"].includes(input);
+	}
+
+	public async execute(request: Request): Promise<Response> {
 		const { searchParams } = new URL(request.url);
 		const query = searchParams.get("query") ?? "";
 		const sort = searchParams.get("sort") ?? "default";
 
-		// isSort is a type guard over the allowed values.
-		if (query.length > MAX_QUERY_LENGTH || !isSort(sort)) {
+		if (query.length > MAX_QUERY_LENGTH || !GetProductsRoute.isSort(sort)) {
 			return Response.json({ code: "invalid-search" }, { status: 400 });
 		}
 
@@ -717,7 +726,7 @@ export const createGetProductsRoute = (entityGateway: ProductEntityGatewayBounda
 			viewModels.push(viewModel);
 		});
 
-		const interactor = new GetProductsInteractor(entityGateway, presenter);
+		const interactor = new GetProductsInteractor(this.entityGateway, presenter);
 
 		await new GetProductsController(interactor).execute({ query, sort });
 
@@ -735,20 +744,25 @@ export const createGetProductsRoute = (entityGateway: ProductEntityGatewayBounda
 			{ errors, products },
 			{ status: errors.length > 0 && products.length === 0 ? 503 : 200 },
 		);
-	};
-};
+	}
+}
 
-// product/frameworks/http/create-product-entity-gateway.ts: exported by product/server.ts
-export const createProductEntityGateway = (): ProductEntityGatewayBoundary => {
-	return new ProductEntityGateway(new ProductDummyJsonDataSource());
-};
+// product/server.ts: the React-free entry point, beside index.ts
+export { ProductEntityGateway } from "./adapters/product-entity-gateway";
+export { ProductDummyJsonDataSource } from "./frameworks/data-sources/dummy-json-data-source";
 
-// modules/catalog/server.ts: the React-free entry point, beside index.ts
-export { createGetProductsRoute } from "./get-products/server";
-export { createProductEntityGateway } from "./product/server";
+// modules/catalog/server.ts
+export { GetProductsRoute } from "./get-products/server";
+export { ProductDummyJsonDataSource, ProductEntityGateway } from "./product/server";
 
 // hosts/http/index.ts: one gateway per host, shared by every request
-const getProductsRoute = createGetProductsRoute(createProductEntityGateway());
+const productEntityGateway = new ProductEntityGateway(new ProductDummyJsonDataSource());
+const getProductsRoute = new GetProductsRoute(productEntityGateway);
+
+// Mount a closure, not the bare method, which would lose `this`.
+const routes = {
+	"GET /products": (request: Request) => getProductsRoute.execute(request),
+};
 ```
 
 Authentication belongs in the route, and the caller travels in the input data so the interactor authorizes it.

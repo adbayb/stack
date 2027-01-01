@@ -86,6 +86,7 @@ Paths are relative to the folder containing the hexagon. Files carry no `-port` 
 | Driven port        | `hexagon/ports/driven/<role>.ts`                       | `ProductDirectoryPort`, `BookmarkStorePort`                      |
 | Port contract test | `hexagon/ports/driven/<role>.contract.ts`              | `testBookmarkStoreContract`                                      |
 | Driven adapter     | `adapters/<implementation>/<implementation>-<role>.ts` | `DummyJsonProductDirectoryAdapter`, `MemoryBookmarkStoreAdapter` |
+| Route              | `adapters/http/<verb>-<noun>-route.ts`                 | `GetProductsRoute`                                               |
 | View               | `adapters/web/<name>-view.tsx`                         | `GetProductsView`, `BookmarksView`                               |
 | Provider           | `adapters/web/<name>-provider.tsx`                     | `BookmarksProvider` (supplies shared presentation state)         |
 | Other driver UI    | `adapters/web/<name>.tsx`                              | `BookmarkButton`                                                 |
@@ -150,7 +151,7 @@ Dependency direction is a source property. At runtime `GetProducts` calls out to
 
 - Views receive driver ports as props and derive their types from them (`Awaited<ReturnType<...>>`). They own presentation state (loading, errors, drawer), format values, and ignore stale responses. They never call a driven port or a driven adapter.
 - When several views show the same data, synchronize them in one driver adapter, such as a React context taking the driver ports as props. Synchronization is presentation; the rule stays in the use case.
-- A route or command does the same for its transport: parse the request, call the driver port, map the result and domain errors to a status or exit code.
+- A route or command is a class receiving its driver port by constructor, like the other adapters (only React code uses functions; the reference has no HTTP driver). It does the same for its transport: parse the request, call the driver port, map the result and domain errors to a status or exit code.
 
 ### Hosts
 
