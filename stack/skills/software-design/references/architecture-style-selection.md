@@ -46,7 +46,7 @@ The number of modules is not a signal for any style: it answers question 1 only.
 3. Are at least two Clean Architecture signals present? No: Hexagonal Architecture. Yes: Clean Architecture.
 4. Still torn between two styles? Take the lighter one; the growth path below keeps the upgrade local.
 
-In a flat slice, then choose the pattern in `architecture-style-flat.md`: transaction script by default, functional core for one hard decision, domain model for shared rules, pipeline for volume, MVVM for hard view state.
+In a flat slice, then choose the pattern in `architecture-style-flat.md`: transaction script by default, functional core for one hard decision or calculation, domain model for shared rules, pipeline for volume, MVVM for hard view state.
 
 State the result in one sentence with the deciding signal: "One module, so no `modules/`; Hexagonal Architecture, because pricing rules run from HTTP and a queue consumer."
 

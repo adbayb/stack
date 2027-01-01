@@ -248,7 +248,7 @@ test("should remove an item that is already saved", () => {
 ## Functional core
 
 ```ts
-// refund-order/decide-refund.ts: every case, no I/O, the current time passed in
+// refund-order/decide-refund.ts: FUNCTIONAL CORE, pure: every case, no I/O, the time passed in
 type RefundDecision =
 	| Readonly<{ amountCents: number; type: "approved" }>
 	| Readonly<{ reason: "final-sale" | "too-late"; type: "rejected" }>;
@@ -269,21 +269,23 @@ export const decideRefund = (order: RefundableOrder, now: Date): RefundDecision 
 	return { amountCents: totalCents, type: "approved" };
 };
 
-// refund-order/refund-order.ts: load, decide, store
+// refund-order/refund-order.ts: IMPERATIVE SHELL, not pure: does the I/O, decides nothing
 export const refundOrder = async (
 	{ customerId, orderId, now }: RefundOrderInput,
 	orders: Orders,
 ) => {
+	// Load (I/O).
 	const order = await orders.get(orderId);
 
 	if (!order || order.customerId !== customerId) {
 		throw new OrderNotFoundError(orderId);
 	}
 
+	// Decide (pure).
 	const decision = decideRefund(order, now);
 
 	if (decision.type === "approved") {
-		// Unique per order in storage: a retry or a concurrent call cannot refund twice.
+		// Store (I/O). Unique per order in storage: a retry or a concurrent call cannot refund twice.
 		await orders.createRefund(orderId, decision.amountCents);
 	}
 

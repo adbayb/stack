@@ -22,9 +22,9 @@ Whether flat fits is decided in `architecture-style-selection.md` (its Compare t
 │   ├── cancel-order-handler.ts      # HTTP translation, mounted by hosts/http
 │   ├── cancel-order.test.ts
 │   └── index.ts
-├── refund-order/                    # functional core: one hard decision
-│   ├── decide-refund.ts             # the decision, pure
-│   ├── refund-order.ts              # loads, decides, stores
+├── refund-order/                    # functional core: one hard rule
+│   ├── decide-refund.ts             # functional core: the rule, pure
+│   ├── refund-order.ts              # imperative shell: loads, calls the core, stores
 │   ├── decide-refund.test.ts
 │   ├── refund-order.test.ts
 │   └── index.ts
@@ -51,7 +51,7 @@ A slice holds only the files its capability needs.
 | Input             | function name + `Input`                                                       | `ToggleBookmarkInput`                                 |
 | View              | slice name + `View`, or its UI role                                           | `GetProductsView`, `ToggleBookmarkButton`             |
 | Transport handler | Slice name + `Handler`, only for a separate transport adapter                 | `cancelOrderHandler`                                  |
-| Decision          | `decide-<noun>.ts`, as file and function                                      | `decide-refund.ts`, `decideRefund`                    |
+| Functional core   | `<verb>-<noun>.ts`, the verb naming what it returns                           | `decideRefund`, `calculateShippingCost`               |
 | Viewmodel         | slice name + `-view-model`                                                    | `request-leave-view-model.ts`                         |
 | Viewmodel hook    | `use-<slice>.ts`, `use<Slice>`                                                | `use-request-leave.ts`, `useRequestLeave`             |
 | Store             | `<entity>-store.ts`, factory `create<Entity>Store`                            | `createBookmarkStore`                                 |
@@ -73,13 +73,13 @@ A slice holds only the files its capability needs.
 
 Ask what is hard in the slice. The first four patterns organize behavior; MVVM organizes UI state and combines with any of them.
 
-| What is hard                               | Pattern            | Typical slices                                                         | Move on when                                                                             |
-| ------------------------------------------ | ------------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Nothing, or the order of the steps         | Transaction script | CRUD, endpoints, jobs, commands, queries                               | One step becomes a hard decision: functional core                                        |
-| One decision with many cases               | Functional core    | Refund amount, eligibility, shipping cost                              | Other operations need the same rule: domain model                                        |
-| Rules that several operations must respect | Domain model       | Order lifecycle, booking conflicts, quotas                             | Rules also need isolation from I/O or several drivers: `architecture-style-hexagonal.md` |
-| Volume, or a chain of transformations      | Pipeline           | File imports, exports, synchronizations                                | Steps need their own scaling or restart: a queue or job tool                             |
-| View state                                 | MVVM               | Multi-step or cross-field forms, drafts, undo, editors, bulk selection | The complexity turns out to be business rules: domain model                              |
+| What is hard                                | Pattern            | Typical slices                                                         | Move on when                                                                             |
+| ------------------------------------------- | ------------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Nothing, or the order of the steps          | Transaction script | CRUD, endpoints, jobs, commands, queries                               | One step becomes a hard rule: functional core                                            |
+| One decision or calculation with many cases | Functional core    | Refund amount, eligibility, shipping cost                              | Other operations need the same rule: domain model                                        |
+| Rules that several operations must respect  | Domain model       | Order lifecycle, booking conflicts, quotas                             | Rules also need isolation from I/O or several drivers: `architecture-style-hexagonal.md` |
+| Volume, or a chain of transformations       | Pipeline           | File imports, exports, synchronizations                                | Steps need their own scaling or restart: a queue or job tool                             |
+| View state                                  | MVVM               | Multi-step or cross-field forms, drafts, undo, editors, bulk selection | The complexity turns out to be business rules: domain model                              |
 
 A project mixes them freely: each slice takes the pattern it needs. A view with a few `useState` calls, a filter, or an open drawer needs no MVVM.
 
@@ -99,11 +99,14 @@ The store documents items oldest to newest. That order is a convention both book
 
 ## Functional core
 
-The procedure keeps its order, but its decision moves to a pure function in the same slice: load, decide, store.
+Purpose: isolate the hard rule of one procedure from its I/O, so every case is tested without doubles. It is the lightweight alternative to Hexagonal Architecture for a single procedure: the same protection of the rule, with a function call instead of ports and adapters. The trade-off is scope: it isolates one rule, while the procedure around it still depends on its I/O. Move to Hexagonal Architecture when the whole procedure must run without real I/O, or when several drivers or providers need it.
 
-- The core receives everything it needs as plain values, the current time included, and returns a decision as data. It performs nothing.
-- The procedure around it does the I/O and contains no branch of the rule.
-- Test each case on the core without doubles, then the procedure once per outcome.
+Two functions in the same slice: the **functional core** is a pure function that decides or calculates, and the **imperative shell** is the procedure around it that loads, calls the core, and stores. Only the core is pure; the shell calls it, never the reverse.
+
+- The core receives everything it needs as plain values, the current time included, and returns its result as data: a decision, an amount, a ranking. It performs nothing.
+- Name the core for what it returns (`decideRefund`, `calculateShippingCost`, `rankOffers`) and the shell for the capability (`refundOrder`), so the names show which one acts.
+- The shell does the I/O and contains no branch of the rule; it only acts on the result it receives.
+- Test each case on the core without doubles, then the shell once per outcome.
 
 ## Domain model
 
@@ -148,15 +151,15 @@ These come up often but need no pattern of their own in a flat slice:
 
 Change only the slice that hurts; its neighbors and the host keep using the same `index.ts`.
 
-| Signal inside the slice                                    | Change                                                                                                 |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| One procedure is long but has one flow                     | Extract private helper functions in the same folder                                                    |
-| One decision hides the flow of the procedure               | Functional core in the same slice                                                                      |
-| Input volume or transformations dominate                   | Pipeline                                                                                               |
-| The same rule recurs across operations                     | Domain model in the entity slice                                                                       |
-| View state is the hard part                                | MVVM                                                                                                   |
-| I/O must be replaceable, or several drivers call the rules | Put a hexagon inside the slice, or the module when slices share it (`architecture-style-hexagonal.md`) |
-| At least two Clean Architecture signals are present        | Apply `architecture-style-clean.md` to the module                                                      |
+| Signal inside the slice                                     | Change                                                                                                 |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| One procedure is long but has one flow                      | Extract private helper functions in the same folder                                                    |
+| One decision or calculation hides the flow of the procedure | Functional core in the same slice                                                                      |
+| Input volume or transformations dominate                    | Pipeline                                                                                               |
+| The same rule recurs across operations                      | Domain model in the entity slice                                                                       |
+| View state is the hard part                                 | MVVM                                                                                                   |
+| I/O must be replaceable, or several drivers call the rules  | Put a hexagon inside the slice, or the module when slices share it (`architecture-style-hexagonal.md`) |
+| At least two Clean Architecture signals are present         | Apply `architecture-style-clean.md` to the module                                                      |
 
 ## Resources
 
