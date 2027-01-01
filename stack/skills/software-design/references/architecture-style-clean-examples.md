@@ -694,7 +694,7 @@ Runtime flow (not source dependencies): view, controller, interactor, gateway, d
 
 ## HTTP driver
 
-The entity, use case, controller, and presenter stay unchanged. Add `http` to the folders the recipe checks allow under `frameworks/`, and create the stateful objects per request.
+The entity, use case, controller, and presenter stay unchanged; `architecture-style-clean.md` (Frameworks) owns where the route and its entry point live.
 
 ```ts
 // get-products/frameworks/http/get-products-route.ts: replaces the hook and the view
@@ -738,12 +738,32 @@ export const createGetProductsRoute = (entityGateway: ProductEntityGatewayBounda
 	};
 };
 
-// product/frameworks/http/create-product-entity-gateway.ts: exported by product/index.ts for the host
+// product/frameworks/http/create-product-entity-gateway.ts: exported by product/server.ts
 export const createProductEntityGateway = (): ProductEntityGatewayBoundary => {
 	return new ProductEntityGateway(new ProductDummyJsonDataSource());
 };
+
+// modules/catalog/server.ts: the React-free entry point, beside index.ts
+export { createGetProductsRoute } from "./get-products/server";
+export { createProductEntityGateway } from "./product/server";
+
+// hosts/http/index.ts: one gateway per host, shared by every request
+const getProductsRoute = createGetProductsRoute(createProductEntityGateway());
 ```
 
-The slice `index.ts` also exports the React provider. When the server must not load React, expose the route and the factory through a separate server entry point of the module, and allow it in the boundary checks.
+Authentication belongs in the route, and the caller travels in the input data so the interactor authorizes it.
 
-When the API needs another output format than the web view, add a second presenter for it; do not branch inside the first. Authentication belongs in the route, and the caller travels in the input data so the interactor authorizes it.
+## Classes or functions
+
+Clean Architecture requires neither. The reference uses classes because roles, dependencies, and invariants are then declared and checkable; React code stays functional.
+
+| Concern      | Class                                                                                         | Function                                          |
+| ------------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Dependencies | Fixed by the base class constructor                                                           | `create<Name>` factory typed by a `*Factory` type |
+| Invariants   | Protected constructor: `create` is the only way in                                            | A literal of the same shape passes the type check |
+| Identity     | Nominal (`instanceof`)                                                                        | Structural                                        |
+| State        | Private field                                                                                 | Closure variable                                  |
+| Cost         | Type arguments, `this` binding                                                                | Factory helpers per kind of block                 |
+| `this`       | Methods must not be detached from their instance; use an arrow property when handing one over | No `this` binding needed                          |
+
+A functional style suits a React product codebase where blocks rarely hold state. Choose one style per codebase, keep the same slices, layers, and suffixes, and enforce it. Classes remain mandatory when a library requires one, such as a custom React error boundary; keep such a class in `frameworks/react`.

@@ -119,7 +119,7 @@ Dependency direction is a source property. At runtime `GetProducts` calls out to
 ### Domain
 
 - Entities validate in the constructor and reject invalid values, so an instance is always valid. They keep rules that need no I/O (`product.matches(term)`) and return plain data for drivers (`summarize()`).
-- Entities know no framework, storage, table, or JSON shape. TypeScript `readonly` and `private` are compile-time checks, not runtime guarantees; use a private constructor or brand when bypassing validation would cause harm.
+- Entities know no framework, storage, table, or JSON shape. TypeScript `readonly` and `private` are compile-time checks, not runtime guarantees; when bypassing validation would cause harm, use a private constructor behind a validating factory (a brand alone checks nothing at runtime).
 - Use an explicit precision and rounding policy for money once the application calculates with it.
 - Pass time and randomness in as parameters or driven ports; never read them inside the hexagon.
 - Name a failure that drivers must recognize with a domain error (`ProductCatalogUnavailableError`), whatever technology caused it.
@@ -211,22 +211,11 @@ Both keep source imports pointing inward, with the inside owning contracts that 
 
 ## Classes or functions
 
-The pattern requires neither. The reference uses classes for entities, use cases, and adapters so that roles, implemented ports, and dependencies are visible; React components stay functions. Choose one style per codebase.
-
-| Concern          | Class                                                                                    | Function                                                                         |
-| ---------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Port conformance | `implements GetProductsPort`                                                             | Factory with return type `GetProductsPort`                                       |
-| Dependencies     | Constructor arguments in fields                                                          | Factory arguments in a closure                                                   |
-| State            | Private field                                                                            | Closure variable, one store per factory call                                     |
-| Validation       | Constructor throws                                                                       | Factory validates; callers must use the factory                                  |
-| Substitution     | Inject an instance implementing the port                                                 | Inject an object implementing the same port                                      |
-| Trade-off        | Named instances and explicit roles; care with method `this` when a method is handed over | Less class syntax and no `this`; closure state and factory use must remain clear |
-
-A functional version is in `architecture-style-hexagonal-examples.md` (Functional alternative).
+The pattern requires neither; the reference uses classes, with React components as functions. Choose one style per codebase. The comparison and a functional version are in `architecture-style-hexagonal-examples.md`.
 
 ## Boundary enforcement
 
-Encode the dependency table in tooling, on top of the module and slice rules of `architecture-modules-and-slices.md`. The reference combines two checks.
+Encode the dependency table in tooling, on top of the module and slice checks of `architecture-boundaries-and-growth.md`. The reference combines two checks.
 
 **Architecture test** (`src/architecture.test.ts`): it parses production files, collects imports, re-exports, type-only imports, literal dynamic imports, and side-effect imports, and asserts:
 
@@ -239,7 +228,7 @@ Encode the dependency table in tooling, on top of the module and slice rules of 
 7. Module specifiers are string literals and `import.meta.glob` is absent, so nothing escapes the scan.
 8. The scanned production set contains the expected hexagon entry point (for example `modules/catalog/hexagon/index.ts`), so an empty scan cannot pass.
 
-The reference test proves the forbidden cases in every parser-accepted syntax form (side-effect import, `export * from`, dynamic `import()`, TS `import type`, and `require()`) and proves selected allowed cases, including the folder, `index`, `index.ts`, and `index.js` forms of the hexagon entry point. Adopters prove each rule with a forbidden and an allowed sample per `architecture-modules-and-slices.md`.
+The reference test proves the forbidden cases in every parser-accepted syntax form (side-effect import, `export * from`, dynamic `import()`, TS `import type`, and `require()`) and proves selected allowed cases, including the folder, `index`, `index.ts`, and `index.js` forms of the hexagon entry point. Adopters prove each rule with a forbidden and an allowed sample per `architecture-boundaries-and-growth.md`.
 
 **Lint:** `no-restricted-globals` on `**/src/modules/*/hexagon/**/*.{ts,tsx}` rejects `crypto`, `document`, `EventSource`, `fetch`, `globalThis`, `history`, `indexedDB`, `localStorage`, `location`, `navigator`, `process`, `sessionStorage`, `WebSocket`, `window`, and `XMLHttpRequest`. `Date` and `Math.random` need a review or an extra rule. The reference also disables `typescript/require-await` only for in-memory adapters (`**/adapters/memory/*.ts`) and test files, where the port signature forces `async` without an await.
 

@@ -11,7 +11,7 @@ Never install or upgrade dependencies or run releases while reviewing; dependenc
 - Confirm target (files, slice, repo, or PR diff) and non-goals. Keep the scope bounded, but audit everything inside it exhaustively: for a broad target, split it into slices and cover each in turn instead of sampling.
 - For a PR review, audit changed files and direct dependents; report unrelated findings separately.
 - Note the inner style and slice boundaries from the codebase; state assumptions when missing.
-- Run existing tests and the relevant linters/formatters first to establish a baseline; red baselines follow `code-testing-refactoring.md`. If project dependencies are missing, stop and ask.
+- Run existing tests and the relevant linters/formatters first to establish a baseline; red baselines follow `code-testing-refactoring.md`. If dependencies are missing or commands cannot run, continue by reading the code, list the checks that did not run, and mark the score provisional.
 
 ### 2. Detect
 

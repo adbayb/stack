@@ -6,7 +6,7 @@ Use these as diagnostic prompts, not automatic rewrite commands. Establish the h
 
 - **Long Method:** length combined with multiple levels, mixed abstraction, or hard-to-follow logic -> consider Extract Method or Decompose Conditional when it improves cohesion and readability; line count alone is not a violation. Use Replace with Method Object only when the method's state and behavior justify it.
 - **Large Class:** many fields/methods, several responsibilities -> Extract Class/Subclass.
-- **Primitive Obsession:** repeated validation or interchangeable primitives permit invalid domain states -> consider a validated value type or discriminated union. A domain noun alone does not justify a wrapper.
+- **Primitive Obsession:** repeated validation or interchangeable primitives permit invalid domain states -> consider a validated value type or discriminated union. A domain noun alone does not justify a wrapper. A TypeScript alias or brand checks nothing at runtime: an alias may clarify a shared contract, but an invariant needs a validating constructor or factory as the only way in.
 - **Long Parameter List:** inspect grouping, boolean traps, and responsibilities using `design-api-surface.md`; do not extract an object just to reduce the count.
 - **Data Clumps:** same group of params/fields traveling together -> new class.
 

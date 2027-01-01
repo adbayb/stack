@@ -67,7 +67,7 @@ Tests sit next to the file they exercise. The kernel serves the Clean modules: a
 
 | Slice kind    | Contains                                                                               | Entry points                                                              |
 | ------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Feature slice | `use-cases/`, `adapters/`, `frameworks/react/`, `index.ts`; no entities                | `index.ts`: the view                                                      |
+| Feature slice | `use-cases/`, `adapters/`, `frameworks/<driver>/`, `index.ts`; no entities             | `index.ts`: the view; `server.ts`: the route, when there is one           |
 | Entity slice  | `entities/`, `adapters/`, `frameworks/{data-sources,react}/`, `index.ts`; no use cases | `index.ts` for React code, `entities/<entity>-entity.ts` for inner layers |
 
 The second entry point of an entity slice is the one exception to the entry point rule: `index.ts` exports a React provider, so a use case importing it would depend on React.
@@ -91,6 +91,7 @@ The second entry point of an entity slice is the one exception to the entry poin
 | Data source             | `frameworks/data-sources/<tech>-...-data-source.ts`     | `ProductDummyJsonDataSource`, `InMemoryBookmarkDataSource`    |
 | Gateway provider        | `frameworks/react/<entity>-entity-gateway-provider.tsx` | `<Entity>EntityGatewayProvider`, `use<Entity>EntityGateway`   |
 | Value object            | `shared/entities/<name>-value-object.ts`                | `<Name>ValueObject`                                           |
+| Route                   | `frameworks/http/<feature>-route.ts`                    | `create<Feature>Route`                                        |
 | Host                    | `hosts/<driver>/main.tsx`                               | `Main`                                                        |
 | Test                    | Colocated `<name>.test.ts` or `<name>.test.tsx`         | `get-products-controller.test.ts`                             |
 
@@ -100,13 +101,14 @@ Deliberate deviations from the reference repository, so names follow `code-style
 
 ## Dependencies
 
-| Layer                     | May import                                                                                                     | Must not import                                                    |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `entities`                | Own entities, `shared/entities`                                                                                | Every outer layer, packages, I/O globals                           |
-| `use-cases`               | Entities, `shared/{entities,use-cases}`                                                                        | Adapters, frameworks, packages, I/O globals                        |
-| `adapters`                | Use cases, entities, `shared/{entities,use-cases,adapters}`                                                    | Frameworks, packages, I/O globals                                  |
-| `frameworks/data-sources` | Adapter contracts, entities, inner kernel layers, `shared/frameworks/data-sources`                             | React, design system                                               |
-| `frameworks/react`        | Every inner layer, its own data sources, every shared entry point, `index.ts` of an entity slice in the module | Data sources of another slice, feature slices, module entry points |
+| Layer                     | May import                                                                                                     | Must not import                                                      |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `entities`                | Own entities, `shared/entities`                                                                                | Every outer layer, packages, I/O globals                             |
+| `use-cases`               | Entities, `shared/{entities,use-cases}`                                                                        | Adapters, frameworks, packages, I/O globals                          |
+| `adapters`                | Use cases, entities, `shared/{entities,use-cases,adapters}`                                                    | Frameworks, packages, I/O globals                                    |
+| `frameworks/data-sources` | Adapter contracts, entities, inner kernel layers, `shared/frameworks/data-sources`                             | React, design system                                                 |
+| `frameworks/http`         | Every inner layer, its own data sources, `server.ts` of an entity slice in the module                          | React, design system, any `index.ts` exporting React, feature slices |
+| `frameworks/react`        | Every inner layer, its own data sources, every shared entry point, `index.ts` of an entity slice in the module | Data sources of another slice, feature slices, module entry points   |
 
 The I/O globals blocked in inner layers are `document`, `fetch`, `globalThis`, `localStorage`, `navigator`, `sessionStorage`, `window`, `WebSocket`, and `XMLHttpRequest`. The kernel follows the same rows; its only package is the `Result` library, wrapped in `shared/entities/result.ts`, and colocated inner-layer tests are exempt from the package ban so they can import the test runner.
 
@@ -153,7 +155,9 @@ The rules of `architecture-modules-and-slices.md` apply unchanged. Clean adds:
 
 ### Frameworks
 
-- Only `react/` (anything importing React) and `data-sources/` (I/O) exist under `frameworks/`. Rename the UI folder for another UI technology; keep the grouping by role.
+- `frameworks/` holds `data-sources/` (I/O) and one folder per driver technology: `react/` (anything importing React) and, when an API or command needs the slice, `http/` or `cli/`. Add the folder to the recipe and lint checks with it.
+- A route lives in `frameworks/http/<feature>-route.ts` of its feature slice, not in the host: it parses the request, creates the presenter, interactor, and controller per request because they hold state, and maps the view model to a status. The entity slice adds a `create<Entity>EntityGateway` factory in its own `frameworks/http/`. Add a second presenter when the output format differs from the view.
+- A server must not load React. Since `index.ts` exports React code, expose routes and factories through a `server.ts` entry point beside it, in the slice and in the module, containing re-exports only; `hosts/http/` imports the module `server.ts` and mounts the routes.
 - A data source implements `<Entity>DataSourceBoundary`, usually by extending `NetworkDataSource`, and treats vendor payloads as `unknown`: `toDto` validates, then maps. Validate a list first, then each item, so one malformed item is one failure. Give network calls a timeout (`design-principles.md`); the reference client does not set one.
 - The provider builds the gateway and data source once and shares them through `createDependencyInjection`. Swapping the data source changes only the provider.
 - The hook only wires gateway, presenter, interactor, and controller, memoized, and returns `{ controller, viewModel }`. The view calls `controller.execute` in an effect and `controller.dispose` in the cleanup of an effect that depends on the controller only.
@@ -182,22 +186,11 @@ Full signatures: `architecture-style-clean-examples.md` (Shared kernel contracts
 
 ## Classes or functions
 
-Clean Architecture requires neither. The reference uses classes because roles, dependencies, and invariants are then declared and checkable; React code stays functional.
-
-| Concern      | Class                                                                                         | Function                                          |
-| ------------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| Dependencies | Fixed by the base class constructor                                                           | `create<Name>` factory typed by a `*Factory` type |
-| Invariants   | Protected constructor: `create` is the only way in                                            | A literal of the same shape passes the type check |
-| Identity     | Nominal (`instanceof`)                                                                        | Structural                                        |
-| State        | Private field                                                                                 | Closure variable                                  |
-| Cost         | Type arguments, `this` binding                                                                | Factory helpers per kind of block                 |
-| `this`       | Methods must not be detached from their instance; use an arrow property when handing one over | No `this` binding needed                          |
-
-A functional style suits a React product codebase where blocks rarely hold state. Choose one style per codebase, keep the same slices, layers, and suffixes, and enforce it. Classes remain mandatory when a library requires one, such as a custom React error boundary; keep such a class in `frameworks/react`.
+The reference uses classes for the recipe's blocks and functions for React code. Choose one style per codebase, keep the same slices, layers, and suffixes, and enforce it; a class that a library requires, such as a React error boundary, stays in `frameworks/react`. The comparison is in `architecture-style-clean-examples.md`.
 
 ## Boundary enforcement
 
-Encode the rules in tooling, on top of the module and slice rules of `architecture-modules-and-slices.md`. The reference combines two checks.
+Encode the rules in tooling, on top of the module and slice checks of `architecture-boundaries-and-growth.md`. The reference combines two checks.
 
 **Lint:** `eslint-plugin-boundaries` through Oxlint, rule `boundaries/dependencies` with `default: "allow"` and `checkInternals: true`.
 
@@ -209,7 +202,7 @@ Encode the rules in tooling, on top of the module and slice rules of `architectu
 **Architecture test** (`src/architecture.test.ts`), covering what path rules cannot express:
 
 1. Lint rules proven on probe files: each case writes an import in a fixture tree, runs `oxlint -f json`, and expects a violation or none.
-2. Slice recipe: required files exist; lint labels both slice kinds `slice` and cannot tell a feature slice from an entity slice by path, so the test classifies a feature slice by the presence of its `use-cases/` folder; blocks contain `extends UseCaseInteractor<`, `extends Controller<`, `extends Presenter<`, `extends Entity<`, or `extends EntityGateway<` and no `constructor(`, and non-test files in `adapters/` and `use-cases/` without a class are rejected (view-model type files excepted); entities have `public static create(`; gateways and data sources implement their boundary; a slice holds only the four layer folders; `frameworks/` holds only `react` and `data-sources`; feature slices never import each other.
+2. Slice recipe: required files exist; lint labels both slice kinds `slice` and cannot tell a feature slice from an entity slice by path, so the test classifies a feature slice by the presence of its `use-cases/` folder; blocks contain `extends UseCaseInteractor<`, `extends Controller<`, `extends Presenter<`, `extends Entity<`, or `extends EntityGateway<` and no `constructor(`, and non-test files in `adapters/` and `use-cases/` without a class are rejected (view-model type files excepted); entities have `public static create(`; gateways and data sources implement their boundary; a slice holds only the four layer folders; `frameworks/` holds only `data-sources` and the registered driver folders; feature slices never import each other.
 3. Import graph rules over real sources, each with one valid and one invalid sample proving that the rule detects a violation.
 
 | Probe                                             | Forbidden |
@@ -226,7 +219,8 @@ Encode the rules in tooling, on top of the module and slice rules of `architectu
 | data source to design system                      | yes       |
 | file to its own slice `index.ts`                  | yes       |
 | module to another module, API or internals        | yes       |
-| host to module `index.ts`                         | no        |
+| host to module `index.ts` or `server.ts`          | no        |
+| HTTP route to React, or to an `index.ts` using it | yes       |
 | host to slice (dynamic import)                    | yes       |
 | use case to `shared/use-cases`                    | no        |
 | use case to `shared/adapters`                     | yes       |

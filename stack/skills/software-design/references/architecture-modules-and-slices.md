@@ -2,7 +2,7 @@
 
 How code is organized, whatever the inner style: modules split the business, slices split a module by capability, and hosts compose them. It follows the layout shared by the reference implementations and Jimmy Bogard's description of vertical slices (Resources). Goal: maximize cohesion inside a module and a slice, minimize coupling between them. Names and files below are TypeScript; apply the target language's conventions (`code-style.md`). This reference is exempt from the line budget: keep it exhaustive.
 
-This file decides where code lives. What a module or slice contains inside depends on its inner style: `architecture-style-selection.md` owns the choice, and `architecture-style-flat.md`, `architecture-style-hexagonal.md`, and `architecture-style-clean.md` own the structure.
+This file decides where code lives. What a module or slice contains inside depends on its inner style: `architecture-style-selection.md` owns the choice, and `architecture-style-flat.md`, `architecture-style-hexagonal.md`, and `architecture-style-clean.md` own the structure. `architecture-boundaries-and-growth.md` owns boundary checks, growth, migration, and parallel work.
 
 ## Vocabulary
 
@@ -93,7 +93,7 @@ There is no `features/` container and no global `controllers/`, `components/`, `
 
 - Reach a slice or module through its entry point, never its internals. Clean's inner layers have one exception, described in `architecture-style-clean.md`.
 - In TypeScript/JavaScript, an entry point is a barrel (`index.ts` or `index.js`) containing only re-exports, including type-only ones: no local declarations or executable code. In other languages, use the idiomatic module and export conventions.
-- Export only what a consumer uses today. Keep handlers, input types, and query helpers internal, and test them by importing their file from inside the unit.
+- Export only what a consumer uses today. Keep UI behavior functions, input types, and query helpers internal, and test them by importing their file from inside the unit. Export a transport handler or route, because the host mounts it.
 - Inside a unit, import the file directly, never through the unit's own entry point: that creates cycles.
 - A host entry, configuration file, or tool-required `index.ts` is executable, not a barrel, and may contain logic.
 - A package `src/index.ts` exists only when the package is published or imported by another one. A library has no host: declare its entry points in `package.json` `exports`, `src/index.ts` for one module or one subpath per module for several. Consumers outside the repository count: check them before removing or narrowing an entry point, and test the packed artifact when `exports` changes.
@@ -145,86 +145,6 @@ Prefer the first pattern that works. The patterns are the same for every inner s
 - Place a cross-module primitive in `src/shared/<slice>/`, alongside `modules/` and `hosts/`. Name the slice with a singular noun or noun phrase in kebab-case (for example `text-normalization`), expose its supported API through its own `index.ts`, and keep unrelated primitives in separate shared slices. A shared slice is a grouping of shared code, not another hexagon, feature slice, or Clean layer stack.
 - Create a shared slice only for a present need, not in advance. Before adding one, adapt the boundary checks and verify that allowed shared imports pass while cross-module and cross-feature imports still fail. Keep a hexagon independent of technology-specific helpers: only adapters and hosts may use them.
 - The same rules apply in a single-module application, where `src/shared/` is optional.
-
-## Grow or shrink
-
-| Signal                                               | Change                                                                                                                                   |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| A second module is identified in a flattened project | Move the existing units into `modules/<first>/`, add its `index.ts`, then create `modules/<second>/`; update host imports and lint globs |
-| Only one module remains, or was ever real            | Remove the `modules/` level and move its units under `src/`                                                                              |
-| A second feature slice needs the same model          | Extract the entity slice                                                                                                                 |
-| An entity slice has one consumer left                | Inline it                                                                                                                                |
-| Two modules always change together                   | Merge them                                                                                                                               |
-| Rules or I/O of one slice or module get harder       | Change its inner style only (`architecture-style-selection.md`)                                                                          |
-| Several modules need the same stable primitive       | Add a narrow shared slice in `src/shared/<slice>/`; adapt the boundary checks (see Shared code)                                          |
-
-Move code in its own change, without behavior edits. A module or slice is a code boundary, not a deployment boundary, and not automatically a self-contained system (SCS): a separately deployed system would also own its data and UI and integrate through stable APIs or messages.
-
-### From global technical folders
-
-To move a codebase organized by `controllers/`, `services/`, and `repositories/`, go one capability at a time and release between steps:
-
-1. Pick a capability that changes often and has few callers. Lock its behavior with characterization tests at its entry point, such as the route.
-2. Create its slice and move only its code there: handler, rule, query, and tests. Copy the part of a shared service it uses rather than importing the whole service, then give a rule used by several slices one owner in an entity slice.
-3. Point the route at the slice and delete the old code path in the same change, so there are never two owners.
-4. Add the import rules for the new slice, and forbid new files in the old folders.
-5. Repeat. Delete each technical folder once empty; introduce modules only when two are identified.
-
-Leave stable code that nobody changes where it is. Stop when the remaining code costs less to keep than to move.
-
-## Parallel work
-
-Slices and modules make good task boundaries for several people or agents when the requirements are independent. Give each writer one unit, explicit paths, and its expected public contract; use separate branches or worktrees for concurrent writers and run focused tests while working. Keep entry points, entity slices, host wiring, boundary and lint configuration, package configuration, and the lockfile with one integration owner, then run the style-specific contract tests (adapter contracts in a hexagon, layer tests in Clean) and the whole suite after integration. Folder boundaries do not prevent conflicting edits, and splitting dependent tasks can cost more coordination than it saves. Do not split one tightly coupled capability across writers.
-
-## Boundary enforcement
-
-A folder alone is only a convention. Encode these rules in lint, package tooling (`package.json` `exports`), or an architecture test; elsewhere than TypeScript/JavaScript, use the ecosystem's equivalent:
-
-1. A module imports no other module.
-2. A feature slice imports only the entity slices of its module, through their entry point; an entity slice imports no slice.
-3. A host imports only entry points: of modules, or of slices in a flattened project. A flattened hexagonal module has no entry point of its own, so its host imports `hexagon/index.ts` and the adapter files.
-4. Nothing imports `hosts/`.
-5. A shared slice is imported only through its own `index.ts`. A module imports no other module except through an allowed shared slice, and a hexagon imports no shared technology helper.
-
-The vertical slice repository uses `no-restricted-imports` with one override per zone and a registry of entity slices, because a path pattern cannot tell a feature slice from an entity slice:
-
-```ts
-// oxlint.config.ts (excerpt): restrictImports(files, group) returns one override
-const PACKAGE_NAME = "vertical-slice-architecture";
-const ENTITY_SLICES = { bookmark: ["bookmark"], catalog: ["product"] };
-// Parent imports include self-package absolute imports, so they cannot bypass the relative bans.
-const PARENT_IMPORTS = ["..", "../**", "./..", "./../**", PACKAGE_NAME, `${PACKAGE_NAME}/**`];
-const CHILD_IMPORTS = ["./*/**"];
-
-// Files outside slices and at a module root only use slice or module entry points.
-const entryPointOverrides = [
-	restrictImports(["src/**"], PARENT_IMPORTS),
-	restrictImports(["src/*"], [...PARENT_IMPORTS, "./modules/*/**"]),
-	restrictImports(["src/modules/*/*"], [...PARENT_IMPORTS, ...CHILD_IMPORTS]),
-	// A module scenario test may import internal slice handlers; parent bans still apply.
-	restrictImports(["src/modules/*/*.test.ts"], PARENT_IMPORTS),
-];
-
-const moduleOverrides = Object.entries(ENTITY_SLICES).flatMap(([module, entitySlices]) => [
-	// Feature slices can only import the entity slices of their module, through their index.
-	restrictImports(
-		[`src/modules/${module}/*/**`],
-		[...PARENT_IMPORTS, ...entitySlices.map((entitySlice) => `!../${entitySlice}`)],
-	),
-	// Entity slices import no other slice.
-	restrictImports(
-		entitySlices.map((entitySlice) => `src/modules/${module}/${entitySlice}/**`),
-		PARENT_IMPORTS,
-	),
-]);
-
-const hostOverride = restrictImports(
-	["src/hosts/**"],
-	[...PARENT_IMPORTS, ...Object.keys(ENTITY_SLICES).map((module) => `!../../modules/${module}`)],
-);
-```
-
-In a flattened project, drop the `modules/<module>/` segment and let hosts import `!../../<slice>`. Register each new module, entity slice, and shared slice, extend the patterns before adding subfolders to a flat slice, and prove each new rule with an allowed and a forbidden sample (for a shared slice: an allowed shared import passes, cross-module and cross-feature imports still fail). Hexagonal and Clean add their own checks on top.
 
 ## Example
 

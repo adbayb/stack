@@ -341,6 +341,19 @@ const getProductsRoute = createGetProductsRoute(new GetProducts(productDirectory
 
 Test the route with a controlled `GetProductsPort`: valid search, rejected sort, and unavailable catalog. Authentication belongs in the route, which passes the caller to the port as plain data; the use case decides what that caller may access.
 
+## Classes or functions
+
+The pattern requires neither. The reference uses classes for entities, use cases, and adapters so that roles, implemented ports, and dependencies are visible; React components stay functions. Choose one style per codebase.
+
+| Concern          | Class                                                                                    | Function                                                                         |
+| ---------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Port conformance | `implements GetProductsPort`                                                             | Factory with return type `GetProductsPort`                                       |
+| Dependencies     | Constructor arguments in fields                                                          | Factory arguments in a closure                                                   |
+| State            | Private field                                                                            | Closure variable, one store per factory call                                     |
+| Validation       | Constructor throws                                                                       | Factory validates; callers must use the factory                                  |
+| Substitution     | Inject an instance implementing the port                                                 | Inject an object implementing the same port                                      |
+| Trade-off        | Named instances and explicit roles; care with method `this` when a method is handed over | Less class syntax and no `this`; closure state and factory use must remain clear |
+
 ## Functional alternative
 
 The same ports with factories instead of classes:

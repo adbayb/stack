@@ -9,7 +9,7 @@ Apply at every trust boundary and in generated code. Sections follow the OWASP T
 - Apply least privilege to tokens, roles, scripts, and CI jobs.
 - Protect cookie-authenticated state changes with framework CSRF protection or server-validated tokens; `SameSite` and CORS alone are insufficient. Never change state on `GET`.
 - Redirect only to allowlisted or relative same-origin targets.
-- Do not fetch arbitrary caller-supplied URLs (SSRF). When required, allowlist schemes and hosts, block loopback, private, link-local, and metadata addresses, and recheck resolved addresses and every redirect.
+- Do not fetch arbitrary caller-supplied URLs (SSRF). When a request needs one, allow HTTPS only and the hosts the host configuration lists. Accept any public host only when the requirement is explicitly open-ended; say so in the closing note. In both cases, block loopback, private, link-local, and metadata addresses on the address actually connected to, and recheck or refuse every redirect.
 - For untrusted paths, verify canonical containment and account for symlinks and check/use races; string prefixes alone do not prove containment. Keep file writes scoped to the narrowest path set.
 
 ## Configuration (A02)

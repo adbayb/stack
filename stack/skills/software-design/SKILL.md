@@ -23,7 +23,7 @@ Bare acronyms are expanded once here; references rely on this glossary.
 - **POLA**: Principle of Least Astonishment. **CQS**: Command Query Separation. **CQRS**: Command Query Responsibility Segregation.
 - **FIRST**: Fast, Independent, Repeatable, Self-validating, Timely. **REST**: Representational State Transfer. **RPC**: Remote Procedure Call. **MVC**: Model-View-Controller. **MVP**: Model-View-Presenter. **MVVM**: Model-View-ViewModel.
 - **API**: Application Programming Interface. **SPI**: Service Provider Interface. **I/O**: Input/Output. **DB**: database. **DTO**: Data Transfer Object. **ORM**: Object-Relational Mapper. **SDK**: Software Development Kit. **HTTP**: Hypertext Transfer Protocol. **CLI**: Command-Line Interface. **FS**: file system.
-- **DI**: Dependency Injection. **ID**: identifier. **OO**: object-oriented. **SQL**: Structured Query Language. **UI**: user interface. **JSON**: JavaScript Object Notation. **ASCII**: American Standard Code for Information Interchange. **PR**: pull request. **CRUD**: Create, Read, Update, Delete. **OWASP**: Open Worldwide Application Security Project. **CORS**: Cross-Origin Resource Sharing. **CSP**: Content Security Policy. **CSRF**: Cross-Site Request Forgery. **HSTS**: HTTP Strict Transport Security. **SSRF**: Server-Side Request Forgery. **TLS**: Transport Layer Security. **XML**: Extensible Markup Language. **CI**: continuous integration.
+- **DI**: Dependency Injection. **ID**: identifier. **OO**: object-oriented. **SQL**: Structured Query Language. **UI**: user interface. **JSON**: JavaScript Object Notation. **ASCII**: American Standard Code for Information Interchange. **PR**: pull request. **CRUD**: Create, Read, Update, Delete. **OWASP**: Open Worldwide Application Security Project. **CORS**: Cross-Origin Resource Sharing. **CSP**: Content Security Policy. **CSRF**: Cross-Site Request Forgery. **HTML**: HyperText Markup Language. **HSTS**: HTTP Strict Transport Security. **SSRF**: Server-Side Request Forgery. **TLS**: Transport Layer Security. **XML**: Extensible Markup Language. **CI**: continuous integration.
 
 ## Workflow
 
@@ -31,7 +31,7 @@ Ask when a wrong guess is costly; otherwise choose the sensible default and stat
 
 ### 1. Choose the mode
 
-- Write: the user asks to build, add, change, fix, or refactor code. Run steps 2 to 5 in order and never load the `review` references.
+- Write: the user asks to build, add, change, fix, or refactor code. Run steps 2 to 5 in order and never load the `review` references. Reading the existing code never replaces a reference: code shows what was done, not what is forbidden or missing.
 - Design question: the user asks where code should live, how to structure it, or which architecture or pattern fits, without asking for the change. Read the code involved, run the parts of steps 2 to 4 that answer the question, and reply with the recommendation; edit nothing.
 - Review: the user asks to review, audit, assess, or score existing code or a pull request. Run step 6 only; it loads the rule references each check needs. Never edit code before the report.
 - Unclear (for example "take a look at `src/refund/`" or "what about this module?"): the request names code but neither a change, a question, nor a judgment. Reply with one question only, such as "Should I review it and report findings first, or change the code directly?", then stop: load no reference and list no findings, because a full review is not a safe default.
@@ -39,8 +39,8 @@ Ask when a wrong guess is costly; otherwise choose the sensible default and stat
 ### 2. Shape the module and slice
 
 - Load `references/code-style.md`; identify the target language's module, test, naming, and documentation conventions. For changes that add no unit to an existing structure, skip the rest of this step and continue with step 3.
-- Load `references/architecture-modules-and-slices.md`; identify the modules (with only one, no `modules/` folder) and the slice before writing code. These rules are the same for every inner style.
-- Load `references/architecture-style-selection.md`; choose the inner style per module or slice, then load only that style's core reference. Load its examples only when building the first slice of that style or pattern, or when a worked example is needed.
+- Load `references/architecture-modules-and-slices.md`; identify the modules (with only one, no `modules/` folder) and the slice before writing code. Load `references/architecture-boundaries-and-growth.md` only to add or change boundary checks, split or merge units, migrate technical folders, or share work between writers.
+- Identify the inner style. In a unit that already has one, keep it; otherwise load `references/architecture-style-selection.md` and choose per module or slice. Then load that style's core reference before the first edit, also when adding a driver, host, or route. Load its examples only for the first slice, pattern, or driver of that kind, or when a worked example is needed.
 
 | Inner style                               | Core reference                               | Examples                                              |
 | ----------------------------------------- | -------------------------------------------- | ----------------------------------------------------- |
@@ -66,7 +66,7 @@ Ask when a wrong guess is costly; otherwise choose the sensible default and stat
 - Before writing the code, load `references/code-testing-refactoring.md`, `references/code-security.md`, and `references/code-smells.md`, plus any reference steps 2 to 4 require that is not loaded yet; afterwards, recheck the change against them and `references/code-style.md`.
 - Re-read the whole diff for parallel code paths, special cases an existing general path already handles, and dead code; fold them into the general path before finishing.
 - Run relevant tests and record verification.
-- For a non-trivial contract change (public API, cross-slice dependency, or security), offer a review-mode pass, run in a fresh context when available; do not run it unprompted.
+- When the change adds or alters a public API, a cross-slice dependency, or a security control, close with the review offer defined in `## Output`.
 
 ### 6. Review
 
@@ -82,7 +82,7 @@ Write mode: for a non-trivial implementation, close with a short design note cov
 - Principles/patterns: only those that changed a decision.
 - Testability and verification: how the domain is tested without I/O; what ran.
 
-Do not repeat the change summary or dump theory. When the change adds or alters a public API, a cross-slice dependency, or a security control, the last line MUST offer a review-mode pass (fresh context when available); run it only if the user accepts.
+Do not repeat the change summary or dump theory. When step 5 calls for it, make the last line an offer of a review-mode pass (fresh context when available), because the author of a contract misses its gaps; run it only if the user accepts.
 
 Design question: the recommendation first, then the deciding signal, the resulting location or folder shape, and what would change the answer.
 

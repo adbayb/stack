@@ -16,7 +16,7 @@
 - One behavior per test, named by scenario and expectation (`refund fails when the order is already refunded`).
 - Consolidate overlapping cases with `test.each` (or the language's table-driven equivalent) when they share setup and assertions; keep distinct scenarios separate.
 - Cover boundaries and failure paths, not only the happy path: empty or missing input, limits, rejected states, adapter errors mapped at the boundary.
-- Remove redundant, obsolete, or implementation-coupled tests in files you touch.
+- Remove redundant, obsolete, or implementation-coupled tests in files you touch, only when the behavior they protect stays covered or no longer exists.
 - Follow `FIRST` and the Testing Pyramid: many fast unit tests on pure domain, fewer integration tests at adapters, minimal end-to-end.
 - In a modular slice layout, place tests at the level they exercise: handler tests beside the handler calling it directly, view tests beside the view rendering it, a module-root scenario test (for example `bookmark.test.ts`) running the module slices together, and a host-root test (for example `main.test.tsx`) covering the rendered composition, including a server-render smoke test where the host supports it.
 - Never weaken or delete a failing test, or suppress a check, to make a fix pass. A test encoding wrong behavior changes only in the behavior-fix lane below, with the previous contract recorded.

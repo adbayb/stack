@@ -252,8 +252,17 @@ export const decideRefund = (order: RefundableOrder, now: Date): RefundDecision 
 };
 
 // refund-order/refund-order.ts: load, decide, store
-export const refundOrder = async ({ orderId, now }: RefundOrderInput, orders: Orders) => {
-	const decision = decideRefund(await orders.get(orderId), now);
+export const refundOrder = async (
+	{ customerId, orderId, now }: RefundOrderInput,
+	orders: Orders,
+) => {
+	const order = await orders.get(orderId);
+
+	if (!order || order.customerId !== customerId) {
+		throw new OrderNotFoundError(orderId);
+	}
+
+	const decision = decideRefund(order, now);
 
 	if (decision.type === "approved") {
 		// Unique per order in storage: a retry or a concurrent call cannot refund twice.
@@ -311,42 +320,58 @@ await transaction.releaseStock(cancelled.items);
 
 ```ts
 // import-products/import-products.ts
-type ProductRow = Readonly<{ price: number; sku: string }>;
+type ProductRow = Readonly<{ priceCents: number; sku: string }>;
+type RejectedLine = Readonly<{ line: string; lineNumber: number }>;
 type UpsertProducts = (rows: readonly ProductRow[]) => Promise<void>;
 
 const BATCH_SIZE = 500;
 
-/** `upsertProducts` must upsert by `sku`: a failed import is run again from the start. */
-export const importProducts = async (
-	lines: AsyncIterable<string>,
-	upsertProducts: UpsertProducts,
-) => {
-	const rejectedLines: string[] = [];
+type ImportProductsInput = Readonly<{
+	lines: AsyncIterable<string>;
+	/** Called once per invalid line, so rejected lines never accumulate in memory. */
+	onRejectedLine: (rejected: RejectedLine) => void;
+	/** Must upsert by `sku`: a failed import is run again from the start. */
+	upsertProducts: UpsertProducts;
+}>;
+
+export const importProducts = async (input: ImportProductsInput) => {
+	const { lines, onRejectedLine, upsertProducts } = input;
 	let importedCount = 0;
 
-	const rows = parseRows(lines, (line) => {
-		rejectedLines.push(line);
-	});
-
-	for await (const batch of toBatches(rows, BATCH_SIZE)) {
+	for await (const batch of toBatches(parseRows(lines, onRejectedLine), BATCH_SIZE)) {
 		await upsertProducts(batch);
 		importedCount += batch.length;
 	}
 
-	return { rejectedLines, importedCount };
+	return { importedCount };
 };
 
-async function* parseRows(lines: AsyncIterable<string>, onRejected: (line: string) => void) {
-	for await (const line of lines) {
-		const [sku, price] = line.split(";");
+async function* parseRows(
+	lines: AsyncIterable<string>,
+	onRejectedLine: ImportProductsInput["onRejectedLine"],
+): AsyncGenerator<ProductRow> {
+	let lineNumber = 0;
 
-		if (sku && price && Number(price) >= 0) {
-			yield { price: Number(price), sku };
+	for await (const line of lines) {
+		lineNumber += 1;
+
+		const [sku, price = ""] = line.split(";");
+		const priceCents = toCents(price);
+
+		if (sku && priceCents !== undefined) {
+			yield { priceCents, sku };
 		} else {
-			onRejected(line);
+			onRejectedLine({ line, lineNumber });
 		}
 	}
 }
+
+// Reads digits only, so "", "1e9", "-1", and "Infinity" are rejected and no rounding happens.
+const toCents = (price: string) => {
+	const [, units, decimals = ""] = /^(\d{1,9})(?:\.(\d{1,2}))?$/u.exec(price) ?? [];
+
+	return units === undefined ? undefined : Number(units) * 100 + Number(decimals.padEnd(2, "0"));
+};
 
 async function* toBatches<Item>(items: AsyncIterable<Item>, size: number) {
 	let batch: Item[] = [];
