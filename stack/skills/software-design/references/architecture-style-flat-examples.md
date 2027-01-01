@@ -401,7 +401,7 @@ export const findLeaveProblem = ({ startDate, endDate }: RequestLeaveInput) => {
 	return endDate < startDate ? "end-before-start" : undefined;
 };
 
-// request-leave/request-leave-view-model.ts: VIEWMODEL: view state, transitions, and displayed values; no React, no I/O
+// request-leave/request-leave-view-model.ts: VIEW MODEL: view state, transitions, and displayed values; no React, no I/O
 type RequestLeaveState = Readonly<{
 	draft: RequestLeaveInput;
 	history: readonly RequestLeaveInput[];
@@ -455,7 +455,7 @@ export const toRequestLeaveViewModel = ({ draft, history, status }: RequestLeave
 	};
 };
 
-// request-leave/use-request-leave.ts: VIEWMODEL HOOK: connects the viewmodel to React and the I/O callback
+// request-leave/use-request-leave.ts: VIEW MODEL HOOK: connects the view model to React and the I/O callback
 export const useRequestLeave = (createLeave: CreateLeave) => {
 	const [state, setState] = useState(initialRequestLeaveState);
 
@@ -484,7 +484,7 @@ export const useRequestLeave = (createLeave: CreateLeave) => {
 	};
 };
 
-// request-leave/request-leave-view.tsx: VIEW: renders the viewmodel and forwards actions, no decision
+// request-leave/request-leave-view.tsx: VIEW: renders the view model and forwards actions, no decision
 export const RequestLeaveView = ({ createLeave }: RequestLeaveViewProps) => {
 	const { submit, undo, update, viewModel } = useRequestLeave(createLeave);
 
@@ -521,7 +521,7 @@ export const RequestLeaveView = ({ createLeave }: RequestLeaveViewProps) => {
 	);
 };
 
-// request-leave/request-leave-view-model.test.ts: TEST: the viewmodel without rendering
+// request-leave/request-leave-view-model.test.ts: TEST: the view model without rendering
 test("should restore the previous draft on undo", () => {
 	const updated = updateDraft(initialRequestLeaveState, { startDate: "2030-01-02" });
 	const undone = undoDraft(updated);

@@ -31,7 +31,7 @@ Whether flat fits is decided in `architecture-style-selection.md` (its Compare t
 ├── request-leave/                   # MVVM: hard view state
 │   ├── request-leave.ts             # model: behavior and rules
 │   ├── request-leave-view-model.ts  # view state and transitions, pure
-│   ├── use-request-leave.ts         # binds the viewmodel to React
+│   ├── use-request-leave.ts         # binds the view model to React
 │   ├── request-leave-view.tsx
 │   ├── request-leave-view-model.test.ts
 │   └── index.ts
@@ -53,8 +53,8 @@ A slice holds only the files its capability needs.
 | Transport handler | Slice name + `Handler`, only for a separate transport adapter                                                                    | `cancelOrderHandler`                                  |
 | Functional core   | `<verb>-<noun>.ts`, the verb naming what it returns                                                                              | `decideRefund`, `calculateShippingCost`               |
 | Pipeline step     | `is<Condition>` to select, `to<Result>` to convert                                                                               | `isSellable`, `toProduct`                             |
-| Viewmodel         | slice name + `-view-model`                                                                                                       | `request-leave-view-model.ts`                         |
-| Viewmodel hook    | `use-<slice>.ts`, `use<Slice>`                                                                                                   | `use-request-leave.ts`, `useRequestLeave`             |
+| View model        | slice name + `-view-model`                                                                                                       | `request-leave-view-model.ts`                         |
+| View model hook   | `use-<slice>.ts`, `use<Slice>`                                                                                                   | `use-request-leave.ts`, `useRequestLeave`             |
 | Store             | `<entity>-store.ts`, factory `create<Entity>Store`                                                                               | `createBookmarkStore`                                 |
 | Model             | `<entity>.ts` in the entity slice                                                                                                | `Product`, `Bookmark`                                 |
 | Failure           | In the behavior file, `<Condition>Error`                                                                                         | `ProductCatalogUnavailableError`                      |
@@ -128,23 +128,23 @@ Data flows through small steps, each reading the output of the previous one. Use
 The reference repository has no MVVM slice; these rules are this skill's own.
 
 - **Model:** the slice's behavior and rules, here a transaction script. It knows no view state.
-- **Viewmodel:** the view state, its transitions, and the values the view displays. It is pure: data access arrives as a parameter of the binding, and rules come from the model. Test it without rendering.
-- **View:** renders the viewmodel and forwards user actions. No decisions.
-- In React, one pure function per transition, one function deriving the displayed values, and a thin hook holding the state with `useState` are enough: no `useReducer`, observable library, or base class. The hook returns the viewmodel and named operations (`update`, `undo`, `submit`).
+- **View model:** the view state, its transitions, and the values the view displays. It is pure: data access arrives as a parameter of the binding, and rules come from the model. Test it without rendering.
+- **View:** renders the view model and forwards user actions. No decisions.
+- In React, one pure function per transition, one function deriving the displayed values, and a thin hook holding the state with `useState` are enough: no `useReducer`, observable library, or base class. The hook returns the view model and named operations (`update`, `undo`, `submit`).
 - It also fits the web adapters that drive a hexagon (`architecture-style-hexagonal.md`). In Clean Architecture, the presenter already produces a view model: do not add a second one for output formatting.
 
 ## Other patterns
 
 These come up often but need no pattern of their own in a flat slice:
 
-| Pattern                 | Use instead                                                                                                                             |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| MVC                     | The handler or view with its behavior already splits these roles; keep a framework's own MVC conventions                                |
-| MVP                     | MVVM in a flat slice; Clean Architecture has presenters                                                                                 |
-| Active Record           | Follow the framework when it is built on it, with rules shared by operations on the record; do not add it otherwise                     |
-| State machine           | A union of statuses with guarded transitions, in the domain model or the viewmodel; a library only when nested or parallel states exist |
-| CQRS                    | Queries and commands are already separate slices; a separate read model needs a measured problem                                        |
-| Saga or workflow engine | Idempotency and recovery rules of `design-principles.md` and `design-api-surface.md`; an engine only when steps must survive restarts   |
+| Pattern                 | Use instead                                                                                                                              |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| MVC                     | The handler or view with its behavior already splits these roles; keep a framework's own MVC conventions                                 |
+| MVP                     | MVVM in a flat slice; Clean Architecture has presenters                                                                                  |
+| Active Record           | Follow the framework when it is built on it, with rules shared by operations on the record; do not add it otherwise                      |
+| State machine           | A union of statuses with guarded transitions, in the domain model or the view model; a library only when nested or parallel states exist |
+| CQRS                    | Queries and commands are already separate slices; a separate read model needs a measured problem                                         |
+| Saga or workflow engine | Idempotency and recovery rules of `design-principles.md` and `design-api-surface.md`; an engine only when steps must survive restarts    |
 
 ## Grow
 
