@@ -1,4 +1,4 @@
-# Architecture Style: Clean Examples
+# Architecture Style: Clean Architecture Examples
 
 Worked examples for `architecture-style-clean.md`. Load this file only when building the first slice of this style or when a worked example is needed; the core reference rules suffice for edits inside an existing slice.
 

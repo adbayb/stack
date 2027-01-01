@@ -27,7 +27,7 @@ export { GetProductsView } from "./get-products";
 
 The catalog view declares the `actionSlot` prop and knows no bookmark. The host creates the bookmark store once, fills the slots with `ToggleBookmarkButton`, and mounts `Main` under `StrictMode` behind a root-element guard; the full host code is in `architecture-style-flat-examples.md` (Transaction script) and `architecture-style-hexagonal-examples.md`.
 
-When a module needs behavior from another, the consumer declares what it needs in its own words, and the host connects both. In a hexagonal or Clean module, the function type becomes a driven port or a gateway boundary; the rest is the same.
+When a module needs behavior from another, the consumer declares what it needs in its own words, and the host connects both. In a hexagonal or Clean Architecture module, the function type becomes a driven port or a gateway boundary; the rest is the same.
 
 ```ts
 // modules/checkout/place-order/place-order.ts: knows nothing about pricing

@@ -1,6 +1,6 @@
-# Architecture Style: Clean
+# Architecture Style: Clean Architecture
 
-Layers inside each slice of a rule-heavy module, following the reference implementation (Resources; a TypeScript and React modular monolith: a catalog module, a bookmark module, a web host, and a shared kernel in one package). Entities and use cases stay independent of views, data sources, and frameworks; source imports point inward only. Names and files below are TypeScript and follow the reference, except for the deviations listed under Naming; in another language keep the same roles, suffixes, and layout, and apply that language's casing and module conventions (`code-style.md`). Worked entity and feature slices, entry points, and host composition: `architecture-style-clean-examples.md`. Load it only when building the first Clean slice or when a worked example is needed. This reference is exempt from the line budget: keep it exhaustive.
+Layers inside each slice of a rule-heavy module, following the reference implementation (Resources; a TypeScript and React modular monolith: a catalog module, a bookmark module, a web host, and a shared kernel in one package). Entities and use cases stay independent of views, data sources, and frameworks; source imports point inward only. Names and files below are TypeScript and follow the reference, except for the deviations listed under Naming; in another language keep the same roles, suffixes, and layout, and apply that language's casing and module conventions (`code-style.md`). Worked entity and feature slices, entry points, and host composition: `architecture-style-clean-examples.md`. Load it only when building the first Clean Architecture slice or when a worked example is needed. This reference is exempt from the line budget: keep it exhaustive.
 
 `architecture-modules-and-slices.md` owns modules, slices, hosts, and how they interact. This file owns the layers inside each slice, the recipe, and the shared kernel. The style applies to a whole module, so its slices share one recipe; other modules can stay flat.
 
@@ -61,7 +61,7 @@ src/
 └── architecture.test.ts
 ```
 
-Tests sit next to the file they exercise. The kernel serves the Clean modules: a flat or hexagonal neighbor does not have to use it.
+Tests sit next to the file they exercise. The kernel serves the Clean Architecture modules: a flat or hexagonal neighbor does not have to use it.
 
 ## Slice kinds
 
@@ -119,7 +119,7 @@ Same-layer imports are allowed inside a slice. The reference also lets an entity
 
 ### Slices and hosts
 
-The rules of `architecture-modules-and-slices.md` apply unchanged. Clean adds:
+The rules of `architecture-modules-and-slices.md` apply unchanged. Clean Architecture adds:
 
 - An entity slice shares its gateway contract with inner layers and its provider and hook with `frameworks/react`. State changes travel through the gateway's `subscribe`, not between feature slices.
 - A React host (`main.tsx`) nests the gateway providers and fills the slots; an HTTP host calls each `create<Entity>EntityGateway` once and passes the gateway to the routes it mounts. The provider or factory, not the host, chooses the data source, so this style's adapters are created inside the module that owns them.

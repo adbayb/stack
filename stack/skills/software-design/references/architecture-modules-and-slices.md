@@ -56,16 +56,16 @@ src/
 
 The same two layouts for each inner style:
 
-| Inner style      | One module                                              | Two modules or more                                                      |
-| ---------------- | ------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Flat             | `src/<slice>/`                                          | `src/modules/<module>/<slice>/`                                          |
-| Hexagonal module | `src/{hexagon,adapters}/`                               | `src/modules/<module>/{hexagon,adapters}/`                               |
-| Hexagonal slice  | `src/<slice>/{hexagon,adapters}/`                       | `src/modules/<module>/<slice>/{hexagon,adapters}/`                       |
-| Clean module     | `src/<slice>/{entities,use-cases,adapters,frameworks}/` | `src/modules/<module>/<slice>/{entities,use-cases,adapters,frameworks}/` |
+| Inner style               | One module                                              | Two modules or more                                                      |
+| ------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Flat                      | `src/<slice>/`                                          | `src/modules/<module>/<slice>/`                                          |
+| Hexagonal module          | `src/{hexagon,adapters}/`                               | `src/modules/<module>/{hexagon,adapters}/`                               |
+| Hexagonal slice           | `src/<slice>/{hexagon,adapters}/`                       | `src/modules/<module>/<slice>/{hexagon,adapters}/`                       |
+| Clean Architecture module | `src/<slice>/{entities,use-cases,adapters,frameworks}/` | `src/modules/<module>/<slice>/{entities,use-cases,adapters,frameworks}/` |
 
-In a hexagonal module, slices are not folders: a feature slice is a driver port, its use case, and its view, which share one verb phrase, and the module's `domain/` plays the role of the entity slice. Clean adds its shared kernel in `src/shared/`.
+In a hexagonal module, slices are not folders: a feature slice is a driver port, its use case, and its view, which share one verb phrase, and the module's `domain/` plays the role of the entity slice. Clean Architecture adds its shared kernel in `src/shared/`.
 
-Modules, slices, and layers (or components, or a hexagon) are levels of organization, not interchangeable names. Each level groups code differently, answers a different question, and has its own dependency rule. The rules do not substitute for each other: a slice can respect Clean layer direction while importing a sibling slice, and an independent slice can break layer direction. Give each level one composition mechanism: modules through the host, slices through entity slices, and layers through inner-owned contracts.
+Modules, slices, and layers (or components, or a hexagon) are levels of organization, not interchangeable names. Each level groups code differently, answers a different question, and has its own dependency rule. The rules do not substitute for each other: a slice can respect Clean Architecture layer direction while importing a sibling slice, and an independent slice can break layer direction. Give each level one composition mechanism: modules through the host, slices through entity slices, and layers through inner-owned contracts.
 
 There is no `features/` container and no global `controllers/`, `components/`, `services/`, `models/`, or `repositories/` folder in any layout. Shared code below owns when `src/shared/` may exist.
 
@@ -87,11 +87,11 @@ There is no `features/` container and no global `controllers/`, `components/`, `
 - Merge two slices when they always change together; split one when its parts change for different reasons.
 - Add an entity slice when at least two feature slices share a model or state. Until then, the model stays in its only feature slice. One deliberate exception: the reference catalogs keep a model-only `product` entity slice with a single feature slice so the layouts compare module by module; treat that as a documentation and comparison choice, not as a reason to extract an entity slice in a project of your own.
 - An entity slice holds the model and its rules, and the way to reach its data when feature slices need shared access. It must not grow into a service with every operation on the entity: operations are feature slices. In the reference catalog, fetching stays in the `get-products` handler and the `product` entity slice holds only the model type.
-- A feature slice never imports another feature slice. An entity slice imports no other slice. That blanket ban is deliberately stricter than the Clean reference, whose inner layers may reach a sibling entity contract and whose React code may use a sibling entity slice outer API (`architecture-style-clean.md`).
+- A feature slice never imports another feature slice. An entity slice imports no other slice. That blanket ban is deliberately stricter than the Clean Architecture reference, whose inner layers may reach a sibling entity contract and whose React code may use a sibling entity slice outer API (`architecture-style-clean.md`).
 
 ### Entry points
 
-- Reach a slice or module through its entry point, never its internals. Clean adds entry points beside `index.ts` for its inner layers and for servers (`architecture-style-clean.md`).
+- Reach a slice or module through its entry point, never its internals. Clean Architecture adds entry points beside `index.ts` for its inner layers and for servers (`architecture-style-clean.md`).
 - In TypeScript/JavaScript, an entry point is a barrel (`index.ts` or `index.js`) containing only re-exports, including type-only ones: no local declarations or executable code. In other languages, use the idiomatic module and export conventions.
 - Export only what a consumer uses today. Keep UI behavior functions, input types, and query helpers internal, and test them by importing their file from inside the unit. Export a transport handler or route, because the host mounts it.
 - Inside a unit, import the file directly, never through the unit's own entry point: that creates cycles.
@@ -111,7 +111,7 @@ Place tests at the level they exercise (`code-testing-refactoring.md` owns the f
 
 ### Hosts
 
-- `hosts/<driver>/` is the only place that knows several modules. It creates state and adapters, injects them, composes views or routes, and runs; in a Clean module it mounts the provider that creates them. One folder per driver.
+- `hosts/<driver>/` is the only place that knows several modules. It creates state and adapters, injects them, composes views or routes, and runs; in a Clean Architecture module it mounts the provider that creates them. One folder per driver.
 - With several modules, it imports module entry points only; with one module, slice entry points (or the hexagon and its adapters).
 - Keep business rules out of it: it passes a store to `ToggleBookmarkButton`; it does not decide what toggling means.
 - Read configuration once, at startup: the host validates environment variables into one typed value, stops on a missing or invalid one, and passes each unit only the values it needs. No other code reads the environment.
@@ -139,10 +139,10 @@ Prefer the first pattern that works. The patterns are the same for every inner s
 
 ## Shared code
 
-- Outside Clean's layered kernel, there is no cross-module `shared/` folder by default. Keep code in its owning slice or module until the sharing threshold (`design-principles.md`) is met; some duplication is cheaper than coordinating a premature abstraction. Inside a module, share a model or state through the entity slice (flat), the `domain/` and ports (hexagonal module), or the entity slice contract (Clean).
+- Outside Clean Architecture's layered kernel, there is no cross-module `shared/` folder by default. Keep code in its owning slice or module until the sharing threshold (`design-principles.md`) is met; some duplication is cheaper than coordinating a premature abstraction. Inside a module, share a model or state through the entity slice (flat), the `domain/` and ports (hexagonal module), or the entity slice contract (Clean Architecture).
 - Cross-module sharing is only for a stable, domain-independent primitive with identical semantics for every consumer, such as a small pure formatting or validation function. Low update frequency reduces coordination; it does not remove coupling. Agree on one owner and test the consumers when its contract changes.
 - Avoid a catch-all utility module or a single shared barrel, shared mutable state, and a business model whose meaning differs between modules. An intentionally shared domain model is a separate shared-kernel decision that requires coordination between its owners.
-- Place a cross-module primitive in `src/shared/<slice>/`, alongside `modules/` and `hosts/`. Name the slice with a singular noun or noun phrase in kebab-case (for example `text-normalization`), expose its supported API through its own `index.ts`, and keep unrelated primitives in separate shared slices. A shared slice is a grouping of shared code, not another hexagon, feature slice, or Clean layer stack.
+- Place a cross-module primitive in `src/shared/<slice>/`, alongside `modules/` and `hosts/`. Name the slice with a singular noun or noun phrase in kebab-case (for example `text-normalization`), expose its supported API through its own `index.ts`, and keep unrelated primitives in separate shared slices. A shared slice is a grouping of shared code, not another hexagon, feature slice, or Clean Architecture layer stack.
 - Create a shared slice only for a present need, not in advance. Before adding one, adapt the boundary checks and verify that allowed shared imports pass while cross-module and cross-feature imports still fail. Keep a hexagon independent of technology-specific helpers: only adapters and hosts may use them.
 - The same rules apply in a single-module application, where `src/shared/` is optional.
 

@@ -128,7 +128,7 @@ The reference repository has no MVVM slice; these rules are this skill's own.
 - **Viewmodel:** the view state, its transitions, and the values the view displays. It is pure: data access arrives as a parameter of the binding, and rules come from the model. Test it without rendering.
 - **View:** renders the viewmodel and forwards user actions. No decisions.
 - In React, a pure reducer, a function deriving the displayed values, and a thin hook are enough: no observable library or base class.
-- It also fits the web adapters that drive a hexagon (`architecture-style-hexagonal.md`). In Clean, the presenter already produces a view model: do not add a second one for output formatting.
+- It also fits the web adapters that drive a hexagon (`architecture-style-hexagonal.md`). In Clean Architecture, the presenter already produces a view model: do not add a second one for output formatting.
 
 ## Other patterns
 
@@ -137,7 +137,7 @@ These come up often but need no pattern of their own in a flat slice:
 | Pattern                 | Use instead                                                                                                                             |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | MVC                     | The handler or view with its behavior already splits these roles; keep a framework's own MVC conventions                                |
-| MVP                     | MVVM in a flat slice; Clean has presenters                                                                                              |
+| MVP                     | MVVM in a flat slice; Clean Architecture has presenters                                                                                 |
 | Active Record           | Follow the framework when it is built on it, with rules shared by operations on the record; do not add it otherwise                     |
 | State machine           | A union of statuses with guarded transitions, in the domain model or the viewmodel; a library only when nested or parallel states exist |
 | CQRS                    | Queries and commands are already separate slices; a separate read model needs a measured problem                                        |
@@ -155,7 +155,7 @@ Change only the slice that hurts; its neighbors and the host keep using the same
 | The same rule recurs across operations                     | Domain model in the entity slice                                                                       |
 | View state is the hard part                                | MVVM                                                                                                   |
 | I/O must be replaceable, or several drivers call the rules | Put a hexagon inside the slice, or the module when slices share it (`architecture-style-hexagonal.md`) |
-| At least two Clean signals are present                     | Apply `architecture-style-clean.md` to the module                                                      |
+| At least two Clean Architecture signals are present        | Apply `architecture-style-clean.md` to the module                                                      |
 
 ## Resources
 
