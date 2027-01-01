@@ -45,20 +45,20 @@ A slice holds only the files its capability needs.
 
 ## Naming
 
-| Element           | Form                                                                          | Example                                               |
-| ----------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Behavior          | Slice name, as file and function; in a UI slice this procedure is the handler | `toggle-bookmark.ts`, `toggleBookmark`, `getProducts` |
-| Input             | function name + `Input`                                                       | `ToggleBookmarkInput`                                 |
-| View              | slice name + `View`, or its UI role                                           | `GetProductsView`, `ToggleBookmarkButton`             |
-| Transport handler | Slice name + `Handler`, only for a separate transport adapter                 | `cancelOrderHandler`                                  |
-| Functional core   | `<verb>-<noun>.ts`, the verb naming what it returns                           | `decideRefund`, `calculateShippingCost`               |
-| Pipeline step     | `is<Condition>` to select, `to<Result>` to convert                            | `isSellable`, `toProduct`                             |
-| Viewmodel         | slice name + `-view-model`                                                    | `request-leave-view-model.ts`                         |
-| Viewmodel hook    | `use-<slice>.ts`, `use<Slice>`                                                | `use-request-leave.ts`, `useRequestLeave`             |
-| Store             | `<entity>-store.ts`, factory `create<Entity>Store`                            | `createBookmarkStore`                                 |
-| Model             | `<entity>.ts` in the entity slice                                             | `Product`, `Bookmark`                                 |
-| Failure           | In the behavior file, `<Condition>Error`                                      | `ProductCatalogUnavailableError`                      |
-| Test              | Colocated `<name>.test.ts(x)`                                                 | `get-products.test.ts`                                |
+| Element           | Form                                                                                                                             | Example                                               |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Behavior          | Slice name, as file and function; this procedure is the handler in a UI slice, and the imperative shell around a functional core | `toggle-bookmark.ts`, `toggleBookmark`, `refundOrder` |
+| Input             | function name + `Input`                                                                                                          | `ToggleBookmarkInput`                                 |
+| View              | slice name + `View`, or its UI role                                                                                              | `GetProductsView`, `ToggleBookmarkButton`             |
+| Transport handler | Slice name + `Handler`, only for a separate transport adapter                                                                    | `cancelOrderHandler`                                  |
+| Functional core   | `<verb>-<noun>.ts`, the verb naming what it returns                                                                              | `decideRefund`, `calculateShippingCost`               |
+| Pipeline step     | `is<Condition>` to select, `to<Result>` to convert                                                                               | `isSellable`, `toProduct`                             |
+| Viewmodel         | slice name + `-view-model`                                                                                                       | `request-leave-view-model.ts`                         |
+| Viewmodel hook    | `use-<slice>.ts`, `use<Slice>`                                                                                                   | `use-request-leave.ts`, `useRequestLeave`             |
+| Store             | `<entity>-store.ts`, factory `create<Entity>Store`                                                                               | `createBookmarkStore`                                 |
+| Model             | `<entity>.ts` in the entity slice                                                                                                | `Product`, `Bookmark`                                 |
+| Failure           | In the behavior file, `<Condition>Error`                                                                                         | `ProductCatalogUnavailableError`                      |
+| Test              | Colocated `<name>.test.ts(x)`                                                                                                    | `get-products.test.ts`                                |
 
 ## Rules
 
