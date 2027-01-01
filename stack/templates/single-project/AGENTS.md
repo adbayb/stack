@@ -44,7 +44,7 @@ Focused: `pnpm check --filter <code|formatting> [files...]` (files only apply to
 
 - Use Vitest with its `expect` assertions and `vi` mocking APIs.
 - Run `pnpm check` and `pnpm test` before finishing; fix regressions, report pre-existing failures.
-- Test design and baseline handling: `software-design` reference `testing-refactoring.md`.
+- Test design and baseline handling: `software-design` skill.
 
 ## Code style guidelines
 
@@ -57,7 +57,7 @@ Design/style defaults: the `software-design` skill (SKILL.md + references). Load
 ## Security considerations
 
 - Never commit secrets; use env vars, keep `.env*` ignored, and never log/print them.
-- Code-level security rules: `software-design` reference `security.md`.
+- Code-level security rules: `software-design` skill.
 - Pin devDependencies exactly (`saveExact`, `workspace:*` locally); use caret for `dependencies` and `peerDependencies` (`workspace:^` for local deps); peer ranges stay explicit. `stack check` enforces; review Renovate.
 
 ## PR instructions

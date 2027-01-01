@@ -31,7 +31,7 @@ Focused: `pnpm check --filter <code|formatting> [files...]` (files only apply to
 
 - Use Vitest with its `expect` assertions and `vi` mocking APIs.
 - Run `pnpm check` and `pnpm test` before finishing; fix regressions, report pre-existing failures.
-- Test design and baseline handling: `software-design` reference `testing-refactoring.md`.
+- Test design and baseline handling: `software-design` skill.
 
 ## Structure
 
@@ -42,7 +42,7 @@ Flat-modular CLI glue: one folder per command, shared exec in helpers, no ports 
 - `stack/templates/{single-project,multi-projects}/`: standalone scaffolds, excluded from lint. Root `AGENTS.md` owns shared instruction sections; update both copies, guarded by `stack/src/templates.test.ts`.
 - `stack/create/`: `@adbayb/create` wrapper (`workspace:^`); workspace members: `stack`, `stack/create`.
 - `stack/skills/` (pnpm links each skill into `.agents/skills` and `.claude/skills`): published Agent Skills with write and review modes, guarded by `stack/src/skills.test.ts`: `context-engineering` (skills, agent instructions), `software-design` (code), `technical-writing` (docs). Version skills per `context-engineering` reference `anatomy.md`.
-- Name new skills by topic noun phrase (`software-design`), not a mode verb (`design-`, `audit-`); reviews are a mode, not a paired skill.
+- Name new skills by topic noun phrase (`software-design`), not a mode verb (`design-`, `audit-`).
 
 ## Code style guidelines
 
@@ -55,7 +55,7 @@ Design/style defaults: the `software-design` skill (SKILL.md + references). Load
 ## Security considerations
 
 - Never commit secrets; use env vars, keep `.env*` ignored, and never log/print them.
-- Code-level security rules: `software-design` reference `security.md`.
+- Code-level security rules: `software-design` skill.
 - Pin devDependencies exactly (`saveExact`, `workspace:*` locally); use caret for `dependencies` and `peerDependencies` (`workspace:^` for local deps); peer ranges stay explicit. `stack check` enforces; review Renovate.
 
 ## PR instructions

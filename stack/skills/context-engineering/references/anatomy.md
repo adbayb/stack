@@ -51,7 +51,7 @@ Use these level-two headings in this order and no others; omit optional ones tha
 4. `## Workflow`: steps as `### 1. <Step>`, numbered in execution order; each step names the reference to load and when. Put each constraint in the step it governs; state constraints that span every step once, before step 1.
 5. `## Output`: what the agent returns when done, per mode, with required items, omissions, and any report template; keep response templates here or in the mode reference that owns them, not in `assets/`.
 6. `## Example`: one short request and the response its `## Output` section defines.
-7. `## Missing rule?` (optional, rule-owning skills): report the gap and point at the skill's non-normative sources reference.
+7. `## Missing rule?` (optional, rule-owning skills): report the gap and point at its non-normative external sources. Keep them in one sources reference, or, when each reference has its own, in a closing `## Resources` section per reference that opens by saying to consult it only when in doubt; never inline them in rules.
 
 ## Modes
 
@@ -73,6 +73,6 @@ State, in order:
 
 ## Budgets
 
-- `SKILL.md` body: at most 100 lines, well below the specification's 500-line ceiling, so the entry point stays a router.
-- Each reference: at most 100 lines; split by concern instead of growing a table of contents.
+- `SKILL.md` body: aim for about 100 lines, well below the specification's 500-line ceiling, so the entry point stays a router.
+- Each reference: aim for about 100 lines, and more only for content that is read as a whole, such as a full layout or worked code; split by concern instead of growing a table of contents.
 - Meet budgets by removing duplication or moving detail to a reference, never by dropping required meaning.
