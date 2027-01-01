@@ -67,7 +67,7 @@ State, in order:
 
 1. Name each prerequisite in `metadata.requires`, the modes that need it, and that version bounds apply where declared; mention glossary reuse when relevant.
 2. If a prerequisite is missing or too old for its declared bound, stop before doing the work and ask the user to install or update it.
-3. Show each prerequisite's install command in a fenced block, using its verified source and the repository's documented installer.
+3. Name each prerequisite's verified source repository as `owner/repo`, without install commands, because security scanners flag them as runtime dependencies that change the user's system.
 4. Never install without explicit approval; after approval, install or load the prerequisite, verify its declared version when applicable, and resume. Never continue with partial work.
 5. A mapped reference missing from an installed prerequisite is an incompatibility to report, not to work around.
 
