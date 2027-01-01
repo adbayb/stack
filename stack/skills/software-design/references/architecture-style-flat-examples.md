@@ -337,48 +337,49 @@ type ImportProductsInput = Readonly<{
 const BATCH_SIZE = 500;
 
 export const importProducts = async (input: ImportProductsInput) => {
+	const { lines, onRejectedLine, upsertProducts } = input;
+	let batch: ProductRow[] = [];
 	let importedCount = 0;
-
-	for await (const batch of toBatches(parseRows(input), BATCH_SIZE)) {
-		await input.upsertProducts(batch);
-		importedCount += batch.length;
-	}
-
-	return { importedCount };
-};
-
-async function* parseRows({ lines, onRejectedLine }: ImportProductsInput) {
 	let lineNumber = 0;
 
+	const storeBatch = async () => {
+		if (batch.length > 0) {
+			await upsertProducts(batch);
+			importedCount += batch.length;
+			batch = [];
+		}
+	};
+
+	// One line at a time: reading waits while a batch is being stored.
 	for await (const line of lines) {
-		const row = toProductRow(line); // pure; undefined when the line is invalid
+		const row = toProductRow(line);
 
 		lineNumber += 1;
 
 		if (row) {
-			yield row;
+			batch.push(row);
 		} else {
 			onRejectedLine(line, lineNumber);
 		}
-	}
-}
 
-async function* toBatches<Item>(items: AsyncIterable<Item>, size: number) {
-	let batch: Item[] = [];
-
-	for await (const item of items) {
-		batch.push(item);
-
-		if (batch.length === size) {
-			yield batch;
-			batch = [];
+		if (batch.length === BATCH_SIZE) {
+			await storeBatch();
 		}
 	}
 
-	if (batch.length > 0) {
-		yield batch;
-	}
-}
+	await storeBatch();
+
+	return { importedCount };
+};
+
+// A pure step. It reads digits only, so "", "1e9", and "-1" are rejected and nothing is rounded.
+const toProductRow = (line: string): ProductRow | undefined => {
+	const [, sku, units, decimals = ""] = /^([^;]+);(\d{1,9})(?:\.(\d{1,2}))?$/u.exec(line) ?? [];
+
+	return sku && units
+		? { priceCents: Number(units) * 100 + Number(decimals.padEnd(2, "0")), sku }
+		: undefined;
+};
 ```
 
 ## MVVM

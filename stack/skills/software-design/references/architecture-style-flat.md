@@ -115,7 +115,8 @@ The model knows no database, framework, or JSON shape. Test it without any setup
 
 Data flows through small steps, each reading the output of the previous one. Use it when the data does not fit in memory, or when a script turns into a list of transformations. For a few in-memory items, chained array methods are enough.
 
-- Keep each step a function with one input and one output; keep reading and writing at the two ends.
+- Keep each step a pure function with one input and one output; keep reading and writing at the two ends.
+- Connect the steps with one loop over the input, not generators. Move to platform streams (`pipeThrough` with a `TransformStream`) only when steps must be reused or composed differently.
 - Stream and write in batches, so memory use does not grow with the input.
 - Decide what an invalid item does. Here it is reported and the others continue; when the import must be all or nothing, use one transaction instead.
 - Make the write idempotent, such as an upsert by key, so a failed run can start again.
