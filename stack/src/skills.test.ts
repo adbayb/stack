@@ -274,7 +274,7 @@ describe("skills", () => {
 		}
 	});
 
-	test("should gate prerequisites and document their installers in every dependent skill", () => {
+	test("should gate prerequisites and name their sources in every dependent skill", () => {
 		for (const dependent of getDependentSkills()) {
 			const {
 				description,
@@ -298,11 +298,8 @@ describe("skills", () => {
 				`${path}: end with "${requiresSentence}"`,
 			).toBe(true);
 
-			expect(body, `${path}: document the \`${prerequisite}\` install command.`).toMatch(
-				new RegExp(
-					`pnpm dlx skills add [a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+ --skill ${prerequisite} -g`,
-					"u",
-				),
+			expect(body, `${path}: leave installation to the prerequisite's own docs.`).not.toMatch(
+				/skills add|cargo install/u,
 			);
 
 			expect(body, `${path}: stop when the prerequisite is missing.`).toMatch(/stop before/u);
@@ -317,8 +314,8 @@ describe("skills", () => {
 				const { repository, version: prerequisiteVersion } =
 					getPrerequisiteMetadata(prerequisite);
 
-				expect(body, `${path}: use the shipped prerequisite's installer.`).toContain(
-					`pnpm dlx skills add ${repository} --skill ${prerequisite} -g`,
+				expect(body, `${path}: name the prerequisite's source repository.`).toContain(
+					`\`${repository}\``,
 				);
 
 				expect(

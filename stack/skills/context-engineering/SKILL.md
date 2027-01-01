@@ -7,7 +7,7 @@ metadata:
     repository: adbayb/stack
     requires:
         - "skill-creator"
-    version: "1.1.0"
+    version: "1.1.1"
 ---
 
 # Context Engineering
@@ -16,11 +16,7 @@ Own how agent instructions are shaped, worded, placed, checked, and reviewed: sk
 
 ## Prerequisite
 
-Review mode requires `skill-creator`, declared in `metadata.requires`, for executed evaluations; write mode does not. If review mode is chosen and it is unavailable, stop before reviewing and ask the user to install it:
-
-```bash
-pnpm dlx skills add anthropics/skills --skill skill-creator -g
-```
+Review mode requires `skill-creator`, declared in `metadata.requires`, for executed evaluations; write mode does not. If review mode is chosen and it is unavailable, stop before reviewing and ask the user to install it from the `anthropics/skills` repository.
 
 When blocked, return only a prerequisite notice naming what is missing, with **Score: not assessed (prerequisite blocked)**; give no findings or score and do no partial review. Install only with explicit approval, then load it and confirm `eval-viewer/generate_review.py` exists before resuming; a missing mapped file is an incompatibility to report.
 
