@@ -42,11 +42,11 @@ Ask when a wrong guess is costly; otherwise choose the sensible default and stat
 - Load `references/architecture-modules-and-slices.md`; identify the modules (with only one, no `modules/` folder) and the slice before writing code. Load `references/architecture-modules-and-slices-examples.md` only for a second module or a call between modules, and `references/architecture-boundaries-and-growth.md` only to add or change boundary checks, split or merge units, migrate technical folders, or share work between writers.
 - Identify the inner style. In a unit that already has one, keep it; otherwise load `references/architecture-style-selection.md` and choose per module or slice. Then load that style's core reference before the first edit, also when adding a driver, host, or route. Load its examples only for the first slice, pattern, or driver of that kind, or when a worked example is needed. Load its boundary checks when creating the first unit of that style or adding a layer, driver folder, or entry point, and update them in the same change.
 
-| Inner style                               | Core reference                               | Examples                                              | Boundary checks                                    |
-| ----------------------------------------- | -------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------- |
-| Flat slice, transaction script by default | `references/architecture-style-flat.md`      | `references/architecture-style-flat-examples.md`      | `references/architecture-boundaries-and-growth.md` |
-| Hexagon in a module or one slice          | `references/architecture-style-hexagonal.md` | `references/architecture-style-hexagonal-examples.md` | `references/architecture-boundaries-hexagonal.md`  |
-| Clean module                              | `references/architecture-style-clean.md`     | `references/architecture-style-clean-examples.md`     | `references/architecture-boundaries-clean.md`      |
+| Inner style                               | Core reference                               | Examples                                              | Boundary checks                                         |
+| ----------------------------------------- | -------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------- |
+| Flat slice, transaction script by default | `references/architecture-style-flat.md`      | `references/architecture-style-flat-examples.md`      | `references/architecture-boundaries-and-growth.md`      |
+| Hexagon in a module or one slice          | `references/architecture-style-hexagonal.md` | `references/architecture-style-hexagonal-examples.md` | `references/architecture-style-hexagonal-boundaries.md` |
+| Clean module                              | `references/architecture-style-clean.md`     | `references/architecture-style-clean-examples.md`     | `references/architecture-style-clean-boundaries.md`     |
 
 - State the modules, the style, and the deciding signal in one sentence.
 

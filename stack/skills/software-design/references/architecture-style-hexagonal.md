@@ -185,7 +185,7 @@ These are stages, not variants to keep in the repository. S2 scenarios stay as r
 | `hosts/<driver>/`        | Real composition, stubbed network | Wiring and shared instances                       |
 | `architecture.test.ts`   | Source imports                    | Dependency rules                                  |
 
-A contract file imports the test runner, so production code must not import it. Add the architecture test and lint rules with the first hexagon, not later (`architecture-boundaries-hexagonal.md`).
+A contract file imports the test runner, so production code must not import it. Add the architecture test and lint rules with the first hexagon, not later (`architecture-style-hexagonal-boundaries.md`).
 
 ## Grow
 

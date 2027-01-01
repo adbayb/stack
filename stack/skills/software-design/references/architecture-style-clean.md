@@ -183,7 +183,7 @@ Full signatures: `architecture-style-clean-examples.md` (Shared kernel contracts
 2. Feature slice: use case, controller, presenter, view model, then the hook, view, and `index.ts` (React) or the route and `server.ts` (HTTP).
 3. With several modules, export the views and providers from `modules/<module>/index.ts`, the routes and factories from `modules/<module>/server.ts`.
 4. Compose them in `hosts/web/main.tsx` with providers and slots, or in `hosts/http/index.ts`.
-5. Encode the dependency rules in lint and an architecture test with the first slice (`architecture-boundaries-clean.md`), and extend them with each new driver folder or entry point.
+5. Encode the dependency rules in lint and an architecture test with the first slice (`architecture-style-clean-boundaries.md`), and extend them with each new driver folder or entry point.
 6. Test each layer without React or I/O where possible: entity, gateway, data source, interactor (success, failure, out-of-order responses), presenter, controller.
 
 ## Classes or functions

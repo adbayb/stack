@@ -1,4 +1,4 @@
-# Architecture: Hexagonal Boundary Checks
+# Architecture Style: Hexagonal Boundaries
 
 How to check the dependency table of `architecture-style-hexagonal.md` in tooling, on top of the module and slice checks of `architecture-boundaries-and-growth.md`. Load it when creating the first hexagon, or when adding a layer, driver folder, or entry point to one; add or update the checks in the same change. Names and files below are TypeScript; apply the target language's conventions (`code-style.md`). The reference combines two checks.
 
