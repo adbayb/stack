@@ -52,6 +52,7 @@ A slice holds only the files its capability needs.
 | View              | slice name + `View`, or its UI role                                           | `GetProductsView`, `ToggleBookmarkButton`             |
 | Transport handler | Slice name + `Handler`, only for a separate transport adapter                 | `cancelOrderHandler`                                  |
 | Functional core   | `<verb>-<noun>.ts`, the verb naming what it returns                           | `decideRefund`, `calculateShippingCost`               |
+| Pipeline step     | `is<Condition>` to select, `to<Result>` to convert                            | `isSellable`, `toProduct`                             |
 | Viewmodel         | slice name + `-view-model`                                                    | `request-leave-view-model.ts`                         |
 | Viewmodel hook    | `use-<slice>.ts`, `use<Slice>`                                                | `use-request-leave.ts`, `useRequestLeave`             |
 | Store             | `<entity>-store.ts`, factory `create<Entity>Store`                            | `createBookmarkStore`                                 |
@@ -118,9 +119,9 @@ The model knows no database, framework, or JSON shape. Test it without any setup
 
 Data flows through small steps, each reading the output of the previous one. Use it when the data does not fit in memory, or when a script turns into a list of transformations. For a few in-memory items, chained array methods are enough.
 
-- Keep each step a pure function with one input and one output; keep reading and writing at the two ends.
-- Connect the steps with one loop over the input, not generators. Move to platform streams (`pipeThrough` with a `TransformStream`) only when steps must be reused or composed differently.
-- Stream and write in batches, so memory use does not grow with the input.
+- Keep each step a pure function with one input and one output; keep I/O at the two ends: the source reads, the sink writes.
+- Connect the steps with array methods inside one loop over batches, so the chain reads as the pipeline. Do not use generators.
+- Keep one batch in memory at a time. Prefer a source that already delivers batches (API pages, a database cursor); for a file or another continuous source, use platform streams (`pipeThrough` with a `TransformStream`) to group items.
 - Decide what an invalid item does. Here it is reported and the others continue; when the import must be all or nothing, use one transaction instead.
 - Make the write idempotent, such as an upsert by key, so a failed run can start again.
 
@@ -131,7 +132,7 @@ The reference repository has no MVVM slice; these rules are this skill's own.
 - **Model:** the slice's behavior and rules, here a transaction script. It knows no view state.
 - **Viewmodel:** the view state, its transitions, and the values the view displays. It is pure: data access arrives as a parameter of the binding, and rules come from the model. Test it without rendering.
 - **View:** renders the viewmodel and forwards user actions. No decisions.
-- In React, a pure reducer, a function deriving the displayed values, and a thin hook are enough: no observable library or base class.
+- In React, one pure function per transition, one function deriving the displayed values, and a thin hook holding the state with `useState` are enough: no `useReducer`, observable library, or base class. The hook returns the viewmodel and named operations (`update`, `undo`, `submit`).
 - It also fits the web adapters that drive a hexagon (`architecture-style-hexagonal.md`). In Clean Architecture, the presenter already produces a view model: do not add a second one for output formatting.
 
 ## Other patterns

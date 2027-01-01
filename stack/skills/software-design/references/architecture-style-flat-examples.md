@@ -1,13 +1,13 @@
 # Architecture Style: Flat Examples
 
-Worked code for the patterns in `architecture-style-flat.md`, one example per pattern. Load this file only when building the first slice of a pattern or when a worked example is needed; the core reference rules suffice for edits inside an existing slice. Imports and obvious types are omitted.
+Worked code for the patterns in `architecture-style-flat.md`, one example per pattern. Load this file only when building the first slice of a pattern or when a worked example is needed; the core reference rules suffice for edits inside an existing slice. Imports and obvious types are omitted. The capitalized label in each file comment names its role in the pattern.
 
 ## Transaction script
 
 A command behind HTTP: the behavior, then its transport handler.
 
 ```ts
-// cancel-order/cancel-order.ts
+// cancel-order/cancel-order.ts: HANDLER (command): one procedure, start to end
 type CancelOrderInput = Readonly<{ customerId: string; orderId: string }>;
 
 export const cancelOrder = async (input: CancelOrderInput, database: Database): Promise<void> => {
@@ -38,7 +38,7 @@ export class OrderNotFoundError extends Error {
 	}
 }
 
-// cancel-order/cancel-order-handler.ts: HTTP in and out, no rule; mounted by hosts/http
+// cancel-order/cancel-order-handler.ts: TRANSPORT HANDLER: HTTP in and out, no rule
 export const cancelOrderHandler = async (
 	request: Request,
 	orderId: string,
@@ -68,7 +68,7 @@ export const cancelOrderHandler = async (
 	}
 };
 
-// hosts/http/index.ts: composition root, the only reader of the environment
+// hosts/http/index.ts: HOST: composition root, the only reader of the environment
 const { DATABASE_URL: databaseUrl } = process.env;
 
 if (!databaseUrl) {
@@ -78,7 +78,7 @@ if (!databaseUrl) {
 const database = createDatabase(databaseUrl);
 const CANCEL_ORDER_PATH = /^\/orders\/([^/]+)\/cancel$/u;
 
-export const handleRequest = async (request: Request): Promise<Response> => {
+export const routeRequest = async (request: Request): Promise<Response> => {
 	const [, orderId] = CANCEL_ORDER_PATH.exec(new URL(request.url).pathname) ?? [];
 
 	if (request.method !== "POST" || !orderId) {
@@ -101,7 +101,7 @@ export const handleRequest = async (request: Request): Promise<Response> => {
 A query calling an external service directly, without a repository, port, or service layer:
 
 ```ts
-// get-products/get-products.ts
+// get-products/get-products.ts: HANDLER (query): requests, validates, filters, sorts
 const PRODUCTS_URL = "https://dummyjson.com/products/";
 const REQUEST_TIMEOUT_MS = 10_000;
 
@@ -170,7 +170,7 @@ const isRecord = (input: unknown): input is Record<string, unknown> =>
 State shared by two slices: the store lives in the entity slice, the rule in the command, and the view only renders and forwards.
 
 ```tsx
-// bookmark/bookmark-store.ts: entity slice
+// bookmark/bookmark-store.ts: STORE: in the entity slice, holds state, knows no rule
 export type BookmarkStore = Readonly<{
 	/** Returns the same reference until the next `set`. */
 	get: () => readonly Bookmark[];
@@ -201,7 +201,7 @@ export const createBookmarkStore = (): BookmarkStore => {
 	};
 };
 
-// toggle-bookmark/toggle-bookmark.ts
+// toggle-bookmark/toggle-bookmark.ts: HANDLER (command): owns the rule
 export const toggleBookmark = ({ item, store }: ToggleBookmarkInput) => {
 	const bookmarks = store.get();
 
@@ -215,10 +215,10 @@ export const toggleBookmark = ({ item, store }: ToggleBookmarkInput) => {
 export const isBookmarked = (bookmarks: readonly Bookmark[], id: Bookmark["id"]) =>
 	bookmarks.some((bookmark) => bookmark.id === id);
 
-// get-bookmarks/get-bookmarks.ts: a pure query, newest first
+// get-bookmarks/get-bookmarks.ts: HANDLER (query): pure, newest first
 export const getBookmarks = ({ bookmarks }: GetBookmarksInput) => bookmarks.toReversed();
 
-// toggle-bookmark/toggle-bookmark-button.tsx
+// toggle-bookmark/toggle-bookmark-button.tsx: VIEW: renders and forwards
 export const ToggleBookmarkButton = ({ id, title, store }: ToggleBookmarkButtonProps) => {
 	const bookmarks = useSyncExternalStore(store.subscribe, store.get, store.get);
 
@@ -233,7 +233,7 @@ export const ToggleBookmarkButton = ({ id, title, store }: ToggleBookmarkButtonP
 	);
 };
 
-// toggle-bookmark/toggle-bookmark.test.ts: a real store, no doubles
+// toggle-bookmark/toggle-bookmark.test.ts: TEST: a real store, no doubles
 test("should remove an item that is already saved", () => {
 	const store = createBookmarkStore();
 	const item = { id: "1", title: "First" };
@@ -248,7 +248,7 @@ test("should remove an item that is already saved", () => {
 ## Functional core
 
 ```ts
-// refund-order/decide-refund.ts: FUNCTIONAL CORE, pure: every case, no I/O, the time passed in
+// refund-order/decide-refund.ts: FUNCTIONAL CORE: pure, every case, no I/O, the time passed in
 type RefundDecision =
 	| Readonly<{ amountCents: number; type: "approved" }>
 	| Readonly<{ reason: "final-sale" | "too-late"; type: "rejected" }>;
@@ -269,23 +269,23 @@ export const decideRefund = (order: RefundableOrder, now: Date): RefundDecision 
 	return { amountCents: totalCents, type: "approved" };
 };
 
-// refund-order/refund-order.ts: IMPERATIVE SHELL, not pure: does the I/O, decides nothing
+// refund-order/refund-order.ts: IMPERATIVE SHELL: not pure, does the I/O, decides nothing
 export const refundOrder = async (
 	{ customerId, orderId, now }: RefundOrderInput,
 	orders: Orders,
 ) => {
-	// Load (I/O).
+	// LOAD (I/O).
 	const order = await orders.get(orderId);
 
 	if (!order || order.customerId !== customerId) {
 		throw new OrderNotFoundError(orderId);
 	}
 
-	// Decide (pure).
+	// DECIDE (pure).
 	const decision = decideRefund(order, now);
 
 	if (decision.type === "approved") {
-		// Store (I/O). Unique per order in storage: a retry or a concurrent call cannot refund twice.
+		// STORE (I/O). Unique per order in storage: a retry or a concurrent call cannot refund twice.
 		await orders.createRefund(orderId, decision.amountCents);
 	}
 
@@ -298,7 +298,7 @@ export const refundOrder = async (
 Once shipping needs the same status rule as `cancelOrder` above, the rule and its error move to the entity slice:
 
 ```ts
-// order/order.ts: the only place that knows the lifecycle
+// order/order.ts: DOMAIN MODEL: in the entity slice, the only place that knows the lifecycle
 export const cancel = (order: Order): Order => {
 	assertPending(order);
 
@@ -317,7 +317,7 @@ const assertPending = ({ id, status }: Order) => {
 	}
 };
 
-// cancel-order/cancel-order.ts: after the same lock and ownership check
+// cancel-order/cancel-order.ts: HANDLER (command): asks the model, after the same lock and ownership check
 const cancelled = cancel(order);
 
 await transaction.updateOrder(cancelled.id, { status: cancelled.status });
@@ -326,68 +326,60 @@ await transaction.releaseStock(cancelled.items);
 
 ## Pipeline
 
+The source delivers pages, and each page goes through the same steps: get, validate, select, convert, store.
+
 ```ts
-// import-products/import-products.ts
-type ImportProductsInput = Readonly<{
-	lines: AsyncIterable<string>;
-	/** Called once per invalid line, so rejected lines never accumulate in memory. */
-	onRejectedLine: (line: string, lineNumber: number) => void;
-	/** Must upsert by `sku`: a failed import is run again from the start. */
-	upsertProducts: (rows: readonly ProductRow[]) => Promise<void>;
+// sync-products/sync-products.ts: HANDLER (command): I/O at both ends, pure steps in between
+type SyncProductsInput = Readonly<{
+	/** Returns one page, and no `nextCursor` on the last one. */
+	getSupplierPage: (
+		cursor?: string,
+	) => Promise<Readonly<{ items: readonly unknown[]; nextCursor?: string }>>;
+	onRejectedItems: (items: readonly unknown[]) => void;
+	/** Must upsert by `sku`, so a failed run can start again, and accept an empty list. */
+	upsertProducts: (products: readonly Product[]) => Promise<void>;
 }>;
 
-const BATCH_SIZE = 500;
+export const syncProducts = async (input: SyncProductsInput): Promise<void> => {
+	const { getSupplierPage, onRejectedItems, upsertProducts } = input;
+	let cursor: string | undefined;
 
-export const importProducts = async (input: ImportProductsInput) => {
-	const { lines, onRejectedLine, upsertProducts } = input;
-	let batch: ProductRow[] = [];
-	let importedCount = 0;
-	let lineNumber = 0;
+	// One page in memory at a time: the next one is requested once this one is stored.
+	do {
+		// SOURCE (I/O).
+		const { items, nextCursor } = await getSupplierPage(cursor);
 
-	const storeBatch = async () => {
-		if (batch.length > 0) {
-			await upsertProducts(batch);
-			importedCount += batch.length;
-			batch = [];
-		}
-	};
+		// STEPS (pure).
+		const products = items.filter(isSupplierProduct).filter(isSellable).map(toProduct);
 
-	// One line at a time: reading waits while a batch is being stored.
-	for await (const line of lines) {
-		const row = toProductRow(line);
-
-		lineNumber += 1;
-
-		if (row) {
-			batch.push(row);
-		} else {
-			onRejectedLine(line, lineNumber);
-		}
-
-		if (batch.length === BATCH_SIZE) {
-			await storeBatch();
-		}
-	}
-
-	await storeBatch();
-
-	return { importedCount };
+		// SINK (I/O).
+		await upsertProducts(products);
+		onRejectedItems(items.filter((item) => !isSupplierProduct(item)));
+		cursor = nextCursor;
+	} while (cursor);
 };
 
-// A pure step. It reads digits only, so "", "1e9", and "-1" are rejected and nothing is rounded.
-const toProductRow = (line: string): ProductRow | undefined => {
-	const [, sku, units, decimals = ""] = /^([^;]+);(\d{1,9})(?:\.(\d{1,2}))?$/u.exec(line) ?? [];
+// STEPS: pure, one input, one output, each tested alone. `isRecord` is the guard shown above.
+export const isSupplierProduct = (item: unknown): item is SupplierProduct =>
+	isRecord(item) &&
+	typeof item.sku === "string" &&
+	typeof item.label === "string" &&
+	typeof item.stock === "number" &&
+	Number.isSafeInteger(item.priceCents);
 
-	return sku && units
-		? { priceCents: Number(units) * 100 + Number(decimals.padEnd(2, "0")), sku }
-		: undefined;
-};
+export const isSellable = ({ priceCents, stock }: SupplierProduct) => priceCents > 0 && stock > 0;
+
+export const toProduct = ({ label, priceCents, sku }: SupplierProduct): Product => ({
+	priceCents,
+	sku,
+	title: label.trim(),
+});
 ```
 
 ## MVVM
 
 ```tsx
-// request-leave/request-leave.ts: model, a transaction script with its rule
+// request-leave/request-leave.ts: MODEL: the behavior and its rule, knows no view state
 export const requestLeave = async (input: RequestLeaveInput, createLeave: CreateLeave) => {
 	const problem = findLeaveProblem(input);
 
@@ -407,17 +399,12 @@ export const findLeaveProblem = ({ startDate, endDate }: RequestLeaveInput) => {
 	return endDate < startDate ? "end-before-start" : undefined;
 };
 
-// request-leave/request-leave-view-model.ts: view state, no React and no I/O
+// request-leave/request-leave-view-model.ts: VIEWMODEL: view state, transitions, and displayed values; no React, no I/O
 type RequestLeaveState = Readonly<{
 	draft: RequestLeaveInput;
 	history: readonly RequestLeaveInput[];
 	status: "editing" | "failed" | "saved" | "saving";
 }>;
-
-type RequestLeaveAction =
-	| Readonly<{ change: Partial<RequestLeaveInput>; type: "changed" }>
-	| Readonly<{ status: "failed" | "saved" | "saving"; type: "progressed" }>
-	| Readonly<{ type: "undone" }>;
 
 export const initialRequestLeaveState: RequestLeaveState = {
 	draft: { startDate: "", endDate: "" },
@@ -425,32 +412,34 @@ export const initialRequestLeaveState: RequestLeaveState = {
 	status: "editing",
 };
 
-export const reduceRequestLeave = (
+// Transitions: the current state in, the next state out.
+export const updateDraft = (
 	state: RequestLeaveState,
-	action: RequestLeaveAction,
+	change: Partial<RequestLeaveInput>,
 ): RequestLeaveState => {
-	if (action.type === "progressed") {
-		return { ...state, status: action.status };
-	}
-
 	// The draft being saved must stay the one displayed.
 	if (state.status === "saving") {
 		return state;
 	}
 
-	return action.type === "changed"
-		? {
-				draft: { ...state.draft, ...action.change },
-				history: [...state.history, state.draft],
-				status: "editing",
-			}
-		: {
-				draft: state.history.at(-1) ?? state.draft,
-				history: state.history.slice(0, -1),
-				status: "editing",
-			};
+	return {
+		draft: { ...state.draft, ...change },
+		history: [...state.history, state.draft],
+		status: "editing",
+	};
 };
 
+export const undoDraft = (state: RequestLeaveState): RequestLeaveState => {
+	const previous = state.history.at(-1);
+
+	if (state.status === "saving" || !previous) {
+		return state;
+	}
+
+	return { draft: previous, history: state.history.slice(0, -1), status: "editing" };
+};
+
+// Displayed values, derived from the state.
 export const toRequestLeaveViewModel = ({ draft, history, status }: RequestLeaveState) => {
 	const problem = findLeaveProblem(draft); // the rule stays in the model
 	const isEditable = status === "editing" || status === "failed";
@@ -464,27 +453,38 @@ export const toRequestLeaveViewModel = ({ draft, history, status }: RequestLeave
 	};
 };
 
-// request-leave/use-request-leave.ts: binds the viewmodel to React and the I/O callback
+// request-leave/use-request-leave.ts: VIEWMODEL HOOK: connects the viewmodel to React and the I/O callback
 export const useRequestLeave = (createLeave: CreateLeave) => {
-	const [state, dispatch] = useReducer(reduceRequestLeave, initialRequestLeaveState);
+	const [state, setState] = useState(initialRequestLeaveState);
 
-	const submit = async () => {
-		dispatch({ status: "saving", type: "progressed" });
-
-		try {
-			await requestLeave(state.draft, createLeave);
-			dispatch({ status: "saved", type: "progressed" });
-		} catch {
-			dispatch({ status: "failed", type: "progressed" });
-		}
+	const updateStatus = (status: RequestLeaveState["status"]) => {
+		setState((current) => ({ ...current, status }));
 	};
 
-	return { dispatch, submit, viewModel: toRequestLeaveViewModel(state) };
+	return {
+		viewModel: toRequestLeaveViewModel(state),
+		async submit() {
+			updateStatus("saving");
+
+			try {
+				await requestLeave(state.draft, createLeave);
+				updateStatus("saved");
+			} catch {
+				updateStatus("failed");
+			}
+		},
+		undo() {
+			setState(undoDraft);
+		},
+		update(change: Partial<RequestLeaveInput>) {
+			setState((current) => updateDraft(current, change));
+		},
+	};
 };
 
-// request-leave/request-leave-view.tsx: renders and forwards, no decision
+// request-leave/request-leave-view.tsx: VIEW: renders the viewmodel and forwards actions, no decision
 export const RequestLeaveView = ({ createLeave }: RequestLeaveViewProps) => {
-	const { dispatch, submit, viewModel } = useRequestLeave(createLeave);
+	const { submit, undo, update, viewModel } = useRequestLeave(createLeave);
 
 	return (
 		<form
@@ -496,11 +496,18 @@ export const RequestLeaveView = ({ createLeave }: RequestLeaveViewProps) => {
 			<DateInput
 				label="Start"
 				onChange={(startDate) => {
-					dispatch({ change: { startDate }, type: "changed" });
+					update({ startDate });
 				}}
 				value={viewModel.startDate}
 			/>
-			{/* ...end date, and an undo button enabled by viewModel.canUndo */}
+			{/* ...end date */}
+			<button
+				disabled={!viewModel.canUndo}
+				onClick={undo}
+				type="button"
+			>
+				Undo
+			</button>
 			<p role="alert">{viewModel.message}</p>
 			<button
 				disabled={!viewModel.canSubmit}
@@ -512,13 +519,10 @@ export const RequestLeaveView = ({ createLeave }: RequestLeaveViewProps) => {
 	);
 };
 
-// request-leave/request-leave-view-model.test.ts: no rendering
+// request-leave/request-leave-view-model.test.ts: TEST: the viewmodel without rendering
 test("should restore the previous draft on undo", () => {
-	const changed = reduceRequestLeave(initialRequestLeaveState, {
-		change: { startDate: "2030-01-02" },
-		type: "changed",
-	});
-	const undone = reduceRequestLeave(changed, { type: "undone" });
+	const updated = updateDraft(initialRequestLeaveState, { startDate: "2030-01-02" });
+	const undone = undoDraft(updated);
 
 	expect(toRequestLeaveViewModel(undone)).toMatchObject({ canUndo: false, startDate: "" });
 });
