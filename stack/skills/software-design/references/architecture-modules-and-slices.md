@@ -2,7 +2,7 @@
 
 How code is organized, whatever the inner style: modules split the business, slices split a module by capability, and hosts compose them. It follows the layout shared by the reference implementations and Jimmy Bogard's description of vertical slices (Resources). Goal: maximize cohesion inside a module and a slice, minimize coupling between them. Names and files below are TypeScript; apply the target language's conventions (`code-style.md`). This reference is exempt from the line budget: keep it exhaustive.
 
-This file decides where code lives. What a module or slice contains inside depends on its inner style: `architecture-style-selection.md` owns the choice, and `architecture-style-flat.md`, `architecture-style-hexagonal.md`, and `architecture-style-clean.md` own the structure. `architecture-boundaries-and-growth.md` owns boundary checks, growth, migration, and parallel work.
+This file decides where code lives. What a module or slice contains inside depends on its inner style: `architecture-style-selection.md` owns the choice, and `architecture-style-flat.md`, `architecture-style-hexagonal.md`, and `architecture-style-clean.md` own the structure. `architecture-boundaries-and-growth.md` owns boundary checks, growth, migration, and parallel work. Worked entry points and a call between two modules: `architecture-modules-and-slices-examples.md`.
 
 ## Vocabulary
 
@@ -91,7 +91,7 @@ There is no `features/` container and no global `controllers/`, `components/`, `
 
 ### Entry points
 
-- Reach a slice or module through its entry point, never its internals. Clean's inner layers have one exception, described in `architecture-style-clean.md`.
+- Reach a slice or module through its entry point, never its internals. Clean adds entry points beside `index.ts` for its inner layers and for servers (`architecture-style-clean.md`).
 - In TypeScript/JavaScript, an entry point is a barrel (`index.ts` or `index.js`) containing only re-exports, including type-only ones: no local declarations or executable code. In other languages, use the idiomatic module and export conventions.
 - Export only what a consumer uses today. Keep UI behavior functions, input types, and query helpers internal, and test them by importing their file from inside the unit. Export a transport handler or route, because the host mounts it.
 - Inside a unit, import the file directly, never through the unit's own entry point: that creates cycles.
@@ -102,8 +102,8 @@ There is no `features/` container and no global `controllers/`, `components/`, `
 
 Existing slices should not change by default. First check whether the new behavior belongs in an existing slice, or whether a rule must move to the entity slice. To add a use case:
 
-1. Create a feature slice named with a verb phrase in its module (or under `src/` when flattened), with its view or handler, tests, and `index.ts`.
-2. Export only its public surface (usually the view) from the module `index.ts` when modules exist.
+1. Create a feature slice named with a verb phrase in its module (or under `src/` when flattened), with its view or handler, tests, and entry point.
+2. Export only its public surface (usually the view or route) from the module entry point when modules exist.
 3. Compose it in the host main entry.
 4. Update the project README when the module slices, public surface, or rules change.
 
@@ -145,57 +145,6 @@ Prefer the first pattern that works. The patterns are the same for every inner s
 - Place a cross-module primitive in `src/shared/<slice>/`, alongside `modules/` and `hosts/`. Name the slice with a singular noun or noun phrase in kebab-case (for example `text-normalization`), expose its supported API through its own `index.ts`, and keep unrelated primitives in separate shared slices. A shared slice is a grouping of shared code, not another hexagon, feature slice, or Clean layer stack.
 - Create a shared slice only for a present need, not in advance. Before adding one, adapt the boundary checks and verify that allowed shared imports pass while cross-module and cross-feature imports still fail. Keep a hexagon independent of technology-specific helpers: only adapters and hosts may use them.
 - The same rules apply in a single-module application, where `src/shared/` is optional.
-
-## Example
-
-Two modules that do not know each other, composed by the host. The slices are flat; their code is in `architecture-style-flat.md`.
-
-```ts
-// modules/bookmark/bookmark/index.ts: entity slice shared by the two feature slices
-export type { Bookmark } from "./bookmark";
-export { createBookmarkStore } from "./bookmark-store";
-export type { BookmarkStore } from "./bookmark-store";
-
-// modules/bookmark/toggle-bookmark/index.ts: only the view is public
-export { ToggleBookmarkButton } from "./toggle-bookmark-button";
-
-// modules/bookmark/index.ts
-export { createBookmarkStore } from "./bookmark";
-export type { Bookmark, BookmarkStore } from "./bookmark";
-export { GetBookmarksView } from "./get-bookmarks";
-export { ToggleBookmarkButton } from "./toggle-bookmark";
-
-// modules/catalog/index.ts
-export { GetProductsView } from "./get-products";
-```
-
-The catalog view declares the `actionSlot` prop and knows no bookmark. The host creates the bookmark store once, fills the slots with `ToggleBookmarkButton`, and mounts `Main` under `StrictMode` behind a root-element guard; the full host code is in `architecture-style-flat-examples.md` (Transaction script) and `architecture-style-hexagonal-examples.md`.
-
-When a module needs behavior from another, the consumer declares what it needs in its own words, and the host connects both. In a hexagonal or Clean module, the function type becomes a driven port or a gateway boundary; the rest is the same.
-
-```ts
-// modules/checkout/place-order/place-order.ts: knows nothing about pricing
-export type GetUnitPrice = (productId: string) => Promise<{ amountCents: number }>;
-
-export const placeOrder = async (input: PlaceOrderInput, getUnitPrice: GetUnitPrice) => {
-	const { amountCents } = await getUnitPrice(input.productId);
-	// ...total and store
-};
-
-// hosts/http/get-unit-price.ts: the only file that knows both modules; maps, decides nothing
-import type { GetUnitPrice } from "../../modules/checkout";
-import { quotePrice } from "../../modules/pricing";
-
-export const getUnitPrice: GetUnitPrice = async (productId) => {
-	const quote = await quotePrice({ quantity: 1, sku: productId });
-
-	return { amountCents: quote.totalCents };
-};
-```
-
-`checkout` exports `GetUnitPrice` from its `index.ts` for the host. Test `placeOrder` with a fake, and the adapter against the real `quotePrice`, so a change in `pricing` fails there.
-
-If `catalog` later becomes hexagonal, its `index.ts` also exports a use case and an adapter, `hosts/web/index.tsx` builds them, and `bookmark` does not change.
 
 ## Resources
 

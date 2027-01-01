@@ -15,3 +15,5 @@ Restructure the `software-design` architecture references around two separate de
 - The `AGENTS.md` templates point at the skill's testing and security rules without naming a file.
 - `architecture-boundaries-and-growth.md` owns boundary checks, growth, migration, and parallel work, loaded only for those tasks. Clean gains HTTP driver rules: routes in `frameworks/http/` and a React-free `server.ts` entry point.
 - `code-style.md` adds TypeScript casing, type-only imports, and private member rules, and allows `All` in a name when a subset or page also exists.
+- "Review and fix" requests now send the full report before the first edit, and every finding left open stays in the table and counts in the updated score. Missing authorization on a traced path is a Blocker.
+- `architecture-boundaries-hexagonal.md`, `architecture-boundaries-clean.md`, and `architecture-modules-and-slices-examples.md` load on demand, so changes inside an existing unit read less.

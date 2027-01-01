@@ -28,7 +28,7 @@ If (1) has no answer, do not add it. Speculative Generality and Second-System Ef
 - **Value semantics.** Model distinct states with discriminated unions or equivalent types when flags allow invalid combinations; check variants exhaustively. Preserve invariants when values cross mutable aliases. For money, quantities, or timestamps, state the unit, precision/rounding, and time-zone meaning; use exact arithmetic when binary floating-point would violate the contract.
 - **Contract evolution.** Check source, wire/storage, and behavioral compatibility, including error shapes and defaults. Keep migrations explicit. When old and new versions run together, expand (add the new shape, write both), migrate (backfill, switch readers), then contract (remove the old shape) in separate releases, each one reversible; coordinate all callers for an intentional breaking change.
 
-## REST / RPC / library checklist
+## Checklist
 
 - [ ] No unused fields, flags, endpoints, or "future" hooks.
 - [ ] No plural/reserved route that duplicates another path to the same thing.

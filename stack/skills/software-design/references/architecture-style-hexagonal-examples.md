@@ -354,6 +354,22 @@ The pattern requires neither. The reference uses classes for entities, use cases
 | Substitution     | Inject an instance implementing the port                                                 | Inject an object implementing the same port                                      |
 | Trade-off        | Named instances and explicit roles; care with method `this` when a method is handed over | Less class syntax and no `this`; closure state and factory use must remain clear |
 
+## Hexagonal versus Clean
+
+Both keep source imports pointing inward, with the inside owning contracts that the outside implements. `architecture-style-selection.md` owns the choice.
+
+| Hexagonal                                           | Clean (`architecture-style-clean.md`)                |
+| --------------------------------------------------- | ---------------------------------------------------- |
+| `domain/`                                           | `entities/` in an entity slice                       |
+| Use case (`GetProducts`)                            | Interactor (`GetProductsInteractor`)                 |
+| Driver port (`GetProductsPort`)                     | Input boundary (`UseCaseInputBoundary`)              |
+| Returned plain data, formatted by the view          | Output boundary and presenter producing a view model |
+| Driven port (`ProductDirectoryPort`)                | Gateway boundary (`ProductEntityGatewayBoundary`)    |
+| Driven adapter (`DummyJsonProductDirectoryAdapter`) | Entity gateway plus data source                      |
+| `hosts/<driver>`                                    | `hosts/<driver>` plus providers and hooks            |
+| Thrown domain errors                                | `Result` values carrying a `DomainError`             |
+| Slices are driver ports in one core                 | Slices are folders, each with its layers             |
+
 ## Functional alternative
 
 The same ports with factories instead of classes:

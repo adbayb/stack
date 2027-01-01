@@ -70,7 +70,7 @@ src/
 
 - **Scope:** choose the smallest unit holding the rules. When several slices share entities or driven ports, use one hexagon for the module; the module is the larger business boundary and the hexagon inside it is the smaller boundary protecting application behavior from technology. Ports and adapters can also be organized per capability, with a hexagon inside one slice; the reference instead uses one hexagon per module and has no feature-slice folders. The hexagon shape provides room for multiple ports, not a requirement to have six. Do not wrap a capability without rules. Driver port, port method, and use case share one verb phrase and intent (`GetProductsPort`, `getProducts`, `GetProducts`); several driver ports can share a provider plus views or buttons named for their purpose, as the bookmark ports share `BookmarksProvider`, `BookmarksView`, and `BookmarkButton`.
 - **Inside versus outside** is the only boundary the pattern defines. The `domain`, `ports`, and `use-cases` split is an internal choice shared with BuckPal and devonfw; keep it, but do not add `application/`, `core/`, or `services/` wrappers. Keep the `hexagon/` folder when flattening: the import checks rely on it.
-- **Driver versus driven** states who starts the conversation, not which side matters more, and not the direction data flows. Driver ports are inbound ports (API) and driven ports are outbound ports (SPI: service provider interface). Both are adapters: views, HTTP routes, and CLI commands go in `adapters/<implementation>/`, next to databases and API clients. An implementation folder names a technology, a data source, or a mechanism such as in-memory storage.
+- **Driver versus driven** states who starts the conversation, not which side matters more, and not the direction data flows. Driver ports are inbound ports (API) and driven ports are outbound ports (SPI: service provider interface). Both are adapters: views, HTTP routes, and CLI commands go in `adapters/<implementation>/`, next to databases and API clients. An implementation folder names a technology, a data source, or a mechanism such as in-memory storage. Each driver gets its own folder: an HTTP route and a queue consumer are `http/` and `queue/`, never one `json/` folder, because they share a format but not a caller, an acknowledgement, or a failure response.
 
 ## Naming
 
@@ -185,7 +185,7 @@ These are stages, not variants to keep in the repository. S2 scenarios stay as r
 | `hosts/<driver>/`        | Real composition, stubbed network | Wiring and shared instances                       |
 | `architecture.test.ts`   | Source imports                    | Dependency rules                                  |
 
-A contract file imports the test runner, so production code must not import it.
+A contract file imports the test runner, so production code must not import it. Add the architecture test and lint rules with the first hexagon, not later (`architecture-boundaries-hexagonal.md`).
 
 ## Grow
 
@@ -193,46 +193,9 @@ A contract file imports the test runner, so production code must not import it.
 - **New driver:** call the existing driver ports from `adapters/<tech>/` and compose them in `hosts/<driver>/`. Never call a driven port from a driver: that bypasses the use cases.
 - **New behavior:** define the driver port, write scenarios with doubles, implement the use case and domain, then connect real adapters.
 
-## Hexagonal versus Clean
-
-Both keep source imports pointing inward, with the inside owning contracts that the outside implements. `architecture-style-selection.md` owns the choice.
-
-| Hexagonal                                           | Clean (`architecture-style-clean.md`)                |
-| --------------------------------------------------- | ---------------------------------------------------- |
-| `domain/`                                           | `entities/` in an entity slice                       |
-| Use case (`GetProducts`)                            | Interactor (`GetProductsInteractor`)                 |
-| Driver port (`GetProductsPort`)                     | Input boundary (`UseCaseInputBoundary`)              |
-| Returned plain data, formatted by the view          | Output boundary and presenter producing a view model |
-| Driven port (`ProductDirectoryPort`)                | Gateway boundary (`ProductEntityGatewayBoundary`)    |
-| Driven adapter (`DummyJsonProductDirectoryAdapter`) | Entity gateway plus data source                      |
-| `hosts/<driver>`                                    | `hosts/<driver>` plus providers and hooks            |
-| Thrown domain errors                                | `Result` values carrying a `DomainError`             |
-| Slices are driver ports in one core                 | Slices are folders, each with its layers             |
-
 ## Classes or functions
 
 The pattern requires neither; the reference uses classes, with React components as functions. Choose one style per codebase. The comparison and a functional version are in `architecture-style-hexagonal-examples.md`.
-
-## Boundary enforcement
-
-Encode the dependency table in tooling, on top of the module and slice checks of `architecture-boundaries-and-growth.md`. The reference combines two checks.
-
-**Architecture test** (`src/architecture.test.ts`): it parses production files, collects imports, re-exports, type-only imports, literal dynamic imports, and side-effect imports, and asserts:
-
-1. A host imports only its own files and module entry points. With one flattened hexagon, it imports the hexagon entry point and adapter files instead.
-2. A module entry point imports only the hexagon entry point and its adapters.
-3. An adapter imports only the hexagon entry point and its own folder: no other adapter, no hexagon internals, no module entry point.
-4. `domain/` imports `domain/`; each port side imports `domain/` and itself; `use-cases/` imports `domain/`, `ports/`, and itself.
-5. The hexagon imports no package and contains no JSX or `import.meta`.
-6. Nothing imports another module, and production code imports no test or contract file.
-7. Module specifiers are string literals and `import.meta.glob` is absent, so nothing escapes the scan.
-8. The scanned production set contains the expected hexagon entry point (for example `modules/catalog/hexagon/index.ts`), so an empty scan cannot pass.
-
-The reference test proves the forbidden cases in every parser-accepted syntax form (side-effect import, `export * from`, dynamic `import()`, TS `import type`, and `require()`) and proves selected allowed cases, including the folder, `index`, `index.ts`, and `index.js` forms of the hexagon entry point. Adopters prove each rule with a forbidden and an allowed sample per `architecture-boundaries-and-growth.md`.
-
-**Lint:** `no-restricted-globals` on `**/src/modules/*/hexagon/**/*.{ts,tsx}` rejects `crypto`, `document`, `EventSource`, `fetch`, `globalThis`, `history`, `indexedDB`, `localStorage`, `location`, `navigator`, `process`, `sessionStorage`, `WebSocket`, `window`, and `XMLHttpRequest`. `Date` and `Math.random` need a review or an extra rule. The reference also disables `typescript/require-await` only for in-memory adapters (`**/adapters/memory/*.ts`) and test files, where the port signature forces `async` without an await.
-
-For a flattened project or a single hexagonal slice, change the path patterns in both checks: a lint glob that matches nothing stops applying silently. Only the host rule differs, as stated in rule 1. The checks cover paths, not behavior.
 
 ## Resources
 

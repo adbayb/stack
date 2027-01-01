@@ -21,7 +21,7 @@ Bare acronyms are expanded once here; references rely on this glossary.
 - **SRP / OCP / LSP / ISP / DIP**: the five SOLID principles, in order.
 - **YAGNI**: You Aren't Gonna Need It. **KISS**: Keep It Simple, Stupid. **DRY**: Don't Repeat Yourself.
 - **POLA**: Principle of Least Astonishment. **CQS**: Command Query Separation. **CQRS**: Command Query Responsibility Segregation.
-- **FIRST**: Fast, Independent, Repeatable, Self-validating, Timely. **REST**: Representational State Transfer. **RPC**: Remote Procedure Call. **MVC**: Model-View-Controller. **MVP**: Model-View-Presenter. **MVVM**: Model-View-ViewModel.
+- **FIRST**: Fast, Independent, Repeatable, Self-validating, Timely. **MVC**: Model-View-Controller. **MVP**: Model-View-Presenter. **MVVM**: Model-View-ViewModel.
 - **API**: Application Programming Interface. **SPI**: Service Provider Interface. **I/O**: Input/Output. **DB**: database. **DTO**: Data Transfer Object. **ORM**: Object-Relational Mapper. **SDK**: Software Development Kit. **HTTP**: Hypertext Transfer Protocol. **CLI**: Command-Line Interface. **FS**: file system.
 - **DI**: Dependency Injection. **ID**: identifier. **OO**: object-oriented. **SQL**: Structured Query Language. **UI**: user interface. **JSON**: JavaScript Object Notation. **ASCII**: American Standard Code for Information Interchange. **PR**: pull request. **CRUD**: Create, Read, Update, Delete. **OWASP**: Open Worldwide Application Security Project. **CORS**: Cross-Origin Resource Sharing. **CSP**: Content Security Policy. **CSRF**: Cross-Site Request Forgery. **HTML**: HyperText Markup Language. **HSTS**: HTTP Strict Transport Security. **SSRF**: Server-Side Request Forgery. **TLS**: Transport Layer Security. **XML**: Extensible Markup Language. **CI**: continuous integration.
 
@@ -38,15 +38,15 @@ Ask when a wrong guess is costly; otherwise choose the sensible default and stat
 
 ### 2. Shape the module and slice
 
-- Load `references/code-style.md`; identify the target language's module, test, naming, and documentation conventions. For changes that add no unit to an existing structure, skip the rest of this step and continue with step 3.
-- Load `references/architecture-modules-and-slices.md`; identify the modules (with only one, no `modules/` folder) and the slice before writing code. Load `references/architecture-boundaries-and-growth.md` only to add or change boundary checks, split or merge units, migrate technical folders, or share work between writers.
-- Identify the inner style. In a unit that already has one, keep it; otherwise load `references/architecture-style-selection.md` and choose per module or slice. Then load that style's core reference before the first edit, also when adding a driver, host, or route. Load its examples only for the first slice, pattern, or driver of that kind, or when a worked example is needed.
+- Load `references/code-style.md`; identify the target language's module, test, naming, and documentation conventions. For changes that add no unit to an existing structure, load only the core reference of a hexagonal or Clean unit, then continue with step 3.
+- Load `references/architecture-modules-and-slices.md`; identify the modules (with only one, no `modules/` folder) and the slice before writing code. Load `references/architecture-modules-and-slices-examples.md` only for a second module or a call between modules, and `references/architecture-boundaries-and-growth.md` only to add or change boundary checks, split or merge units, migrate technical folders, or share work between writers.
+- Identify the inner style. In a unit that already has one, keep it; otherwise load `references/architecture-style-selection.md` and choose per module or slice. Then load that style's core reference before the first edit, also when adding a driver, host, or route. Load its examples only for the first slice, pattern, or driver of that kind, or when a worked example is needed. Load its boundary checks when creating the first unit of that style or adding a layer, driver folder, or entry point, and update them in the same change.
 
-| Inner style                               | Core reference                               | Examples                                              |
-| ----------------------------------------- | -------------------------------------------- | ----------------------------------------------------- |
-| Flat slice, transaction script by default | `references/architecture-style-flat.md`      | `references/architecture-style-flat-examples.md`      |
-| Hexagon in a module or one slice          | `references/architecture-style-hexagonal.md` | `references/architecture-style-hexagonal-examples.md` |
-| Clean module                              | `references/architecture-style-clean.md`     | `references/architecture-style-clean-examples.md`     |
+| Inner style                               | Core reference                               | Examples                                              | Boundary checks                                    |
+| ----------------------------------------- | -------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------- |
+| Flat slice, transaction script by default | `references/architecture-style-flat.md`      | `references/architecture-style-flat-examples.md`      | `references/architecture-boundaries-and-growth.md` |
+| Hexagon in a module or one slice          | `references/architecture-style-hexagonal.md` | `references/architecture-style-hexagonal-examples.md` | `references/architecture-boundaries-hexagonal.md`  |
+| Clean module                              | `references/architecture-style-clean.md`     | `references/architecture-style-clean-examples.md`     | `references/architecture-boundaries-clean.md`      |
 
 - State the modules, the style, and the deciding signal in one sentence.
 
@@ -70,7 +70,7 @@ Ask when a wrong guess is costly; otherwise choose the sensible default and stat
 
 ### 6. Review
 
-- Load `references/review.md` and follow its steps: scope, detect with `references/review-checklist.md`, report, fix only when asked, and verify.
+- Load `references/review.md` and follow its steps: scope, detect with `references/review-checklist.md`, send the report before any edit, fix only when asked, and verify.
 
 ## Output
 

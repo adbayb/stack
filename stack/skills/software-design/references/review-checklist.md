@@ -13,7 +13,7 @@ Rules: `design-api-surface.md`.
 
 ## B. Structure
 
-Rules: `architecture-style-selection.md`, `architecture-modules-and-slices.md`, `architecture-boundaries-and-growth.md` (when checks or growth are in scope), `architecture-style-flat.md`, `architecture-style-flat-examples.md`, `architecture-style-hexagonal.md`, `architecture-style-hexagonal-examples.md`, `architecture-style-clean.md`, `architecture-style-clean-examples.md`, and the language conventions in `code-style.md`.
+Rules: `architecture-style-selection.md`, `architecture-modules-and-slices.md`, `architecture-modules-and-slices-examples.md`, `architecture-boundaries-and-growth.md`, `architecture-boundaries-hexagonal.md`, and `architecture-boundaries-clean.md` (when checks or growth are in scope), `architecture-style-flat.md`, `architecture-style-flat-examples.md`, `architecture-style-hexagonal.md`, `architecture-style-hexagonal-examples.md`, `architecture-style-clean.md`, `architecture-style-clean-examples.md`, and the language conventions in `code-style.md`.
 
 - Evidence, organization: modules by language, data, cadence, or owner, in singular-noun folders; `modules/` only with at least two, flattened otherwise; grouping by capability, no global technical folders and no `features/` container; verb-phrase feature slices, singular-noun entity slices (entity slice at the second sharing feature, model-only exception aside, never grown into a service); shared slices singular-noun kebab with own index, no catch-all, mutable shared state, or differing-meaning models, checks adapted; no module or feature-slice imports, host entry points only (plus flattened-hexagon adapters), no host business rules, shared state created once; foreign UI through host slots; deep imports and cycles; barrels re-export only in TypeScript/JavaScript, idiomatic boundaries elsewhere.
 - Evidence, inner style: style justified by present signals per selection; one style per slice, uniform across a Clean module; dependency direction; database-shaped types and cross-slice joins; sharing by unit type and shared-kernel size, ownership, and consumer tests; unchecked `infra/` tree (Périphérique); premature event bus, CQRS, or service split; enforcement that actually matches files (non-empty scan), noting relative imports bypass package `exports`.
@@ -62,7 +62,7 @@ Rules: `code-security.md` plus repo security rules.
 
 Assign by demonstrated impact, after applying the owning reference's style and scope exceptions. A smell or principle name alone does not determine severity. Record the affected caller or execution path; label uncertain impact as a hypothesis to investigate.
 
-- Blocker: a concrete path to data loss or corruption, an irreversible duplicate effect, exposed secrets, a reachable security breach, an unusable core flow, or an unapproved incompatible published contract. Architectural discomfort or a minor wrong result alone is insufficient.
+- Blocker: a concrete path to data loss or corruption (including a race that stores an invalid state, such as cancelling a shipped order), an irreversible duplicate effect, exposed secrets, a reachable security breach, an unusable core flow, or an unapproved incompatible published contract. Architectural discomfort or a minor wrong result alone is insufficient.
 - Major: reproducible incorrect behavior below the Blocker threshold, or evidenced maintainability or verification harm such as cross-slice change propagation, a violated chosen dependency boundary, an untestable changed business rule, or missing changed-behavior boundary or failure coverage.
 - Minor: local clarity, naming, documentation, or duplicated ownership without demonstrated behavioral impact.
 
@@ -70,6 +70,8 @@ Assign by demonstrated impact, after applying the owning reference's style and s
 
 - Cite the concrete source location, scenario, test, or other observation supporting each finding. State whether the consequence was reproduced or traced without execution, and describe missing verification plainly; do not add categorical verification labels or table columns.
 - Treat suspicions without a complete path as investigation questions, not confirmed findings or score deductions. Deduplicate findings by root cause; record both the expected contract and the observed contradiction. Do not claim repository-wide absence from a scoped search.
+- A missing control is confirmed once the path is traced from the entry point to the effect and no step applies it. For a state change or private data reachable without authorization, report a Blocker under G, even when authentication might exist upstream: that is the assumption to confirm, stated in the row, not a reason to leave the finding out of the table or the score.
+- List findings outside the audited scope under the table with their severity. They do not change the score, so name any Blocker or Major among them beside it.
 
 ## Scoring
 

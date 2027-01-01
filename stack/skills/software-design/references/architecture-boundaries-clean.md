@@ -1,0 +1,53 @@
+# Architecture: Clean Boundary Checks
+
+How to check the dependency rules of `architecture-style-clean.md` in tooling, on top of the module and slice checks of `architecture-boundaries-and-growth.md`. Load it when creating the first Clean slice, or when adding a layer, driver folder, or entry point to one; add or update the checks in the same change. Names and files below are TypeScript; apply the target language's conventions (`code-style.md`). The reference combines two checks.
+
+## Lint
+
+Use `eslint-plugin-boundaries` through Oxlint, rule `boundaries/dependencies` with `default: "allow"` and `checkInternals: true`.
+
+- Elements (`partialMatch: false`): `slice` = `src/modules/*/*` (captures `module`, `slice`), `module` = `src/modules/*`, `shared-framework` = `src/shared/frameworks/*`, `shared` = `src/shared/*`, `host` = `src/hosts/*`, in that order.
+- File categories: `entities`, `use-cases`, `adapters`, `frameworks` = `src/{modules/*/*,shared}/<category>/**/*`, so the kernel follows the same layer rules, plus `data-sources` and each driver folder (`react`, `http`) inside `frameworks`.
+- Forbidden: anything to a host; `shared` or `shared-framework` to modules and slices; module or slice to another module; host to a slice or to module internals; any non-`index` file of a shared entry point; an HTTP host to any entry point other than `server.ts`; inner layers and `shared` to `shared-framework`; a slice to sibling internals except `entities/*-entity.ts`, and `server.ts` from `frameworks/http`; inner layers to any slice `index.ts`; `frameworks/react` to sibling data sources and module entry points; `frameworks/http` to React, the design system, and any `index.ts` that exports React; data sources to the design system; every outward layer import.
+- `no-restricted-imports` blocks every package in `entities`, `use-cases`, and `adapters`, kernel included (except the wrapped `Result` in `shared/entities/result.ts` and colocated inner-layer tests, which import the runner), and React in `frameworks/data-sources`, `frameworks/http`, and `hosts/http`. `no-restricted-globals` blocks the I/O globals listed under Dependencies in the same inner layers.
+
+## Architecture test
+
+`src/architecture.test.ts` covers what path rules cannot express:
+
+1. Lint rules proven on probe files: each case writes an import in a fixture tree, runs `oxlint -f json`, and expects a violation or none.
+2. Slice recipe: required files exist; lint labels both slice kinds `slice` and cannot tell a feature slice from an entity slice by path, so the test classifies a feature slice by the presence of its `use-cases/` folder; blocks contain `extends UseCaseInteractor<`, `extends Controller<`, `extends Presenter<`, `extends Entity<`, or `extends EntityGateway<` and no `constructor(`, and non-test files in `adapters/` and `use-cases/` without a class are rejected (view-model type files excepted); entities have `public static create(`; gateways and data sources implement their boundary; a slice holds only the four layer folders; `frameworks/` holds only `data-sources` and the registered driver folders; feature slices never import each other.
+3. Import graph rules over real sources, each with one valid and one invalid sample proving that the rule detects a violation.
+
+| Probe                                             | Forbidden |
+| ------------------------------------------------- | --------- |
+| entity to adapter (type-only)                     | yes       |
+| use case to framework                             | yes       |
+| adapter to entity, framework to adapter           | no        |
+| use case to sibling `entities/<entity>-entity.ts` | no        |
+| use case to sibling `index.ts` or other internals | yes       |
+| React file to sibling entity slice `index.ts`     | no        |
+| React file to sibling data source                 | yes       |
+| React file to its own data source                 | no        |
+| React file to a module `index.ts`                 | yes       |
+| data source to design system                      | yes       |
+| file to its own slice `index.ts`                  | yes       |
+| module to another module, API or internals        | yes       |
+| host to module `index.ts` or `server.ts`          | no        |
+| HTTP route to React, or to an `index.ts` using it | yes       |
+| host to slice (dynamic import)                    | yes       |
+| use case to `shared/use-cases`                    | no        |
+| use case to `shared/adapters`                     | yes       |
+| use case to `shared/use-cases/<private file>`     | yes       |
+| entity or adapter to `shared/frameworks/*`        | yes       |
+| framework or host to `shared/frameworks/*`        | no        |
+| shared to module, module to host                  | yes       |
+
+Limits: lint checks direct imports only. It does not follow barrels, computed dynamic paths, or other framework packages. Alternatives: Sheriff, dependency-cruiser, Fallow, ArchUnitTS, `no-restricted-imports`, `eslint-plugin-import-x`, differing in whether they check exports and barrels, dependency graphs and cycles, zones, test-defined rules, or path restrictions. When choosing one, record which of those it checks, and tailor it for aliases, relative paths, type-only imports, and dynamic imports.
+
+## Resources
+
+Optional background: consult these only when in doubt about a rule above, which takes precedence.
+
+- Reference implementation: https://github.com/adbayb/clean-architecture
+- Lint plugin: https://github.com/javierbrea/eslint-plugin-boundaries

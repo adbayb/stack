@@ -15,7 +15,7 @@ Never install or upgrade dependencies or run releases while reviewing; dependenc
 
 ### 2. Detect
 
-Read `review-checklist.md` for the A-G dimension map, evidence, exemptions, and severity. Load only the mapped references in scope, apply their rules first, then the audit deltas.
+Read `review-checklist.md` for the A-G dimension map, evidence, exemptions, and severity. Load the mapped references of every dimension in scope before writing the report, because the checklist only says where to look; apply their rules first, then the audit deltas.
 
 **Exhaustive depth.** A shallow pass is a failed review. Read every in-scope file in full, then run each dimension's evidence prompts against each file or module instead of skimming for obvious smells. For every Evidence bullet in `review-checklist.md`, record a finding, an explicit "checked, clean" with the evidence examined, or an inapplicability reason. Report every distinct root cause that meets the rules, including Minors and unresolved investigation questions that are not confirmed findings or scoring deductions, rather than only the top few. Before the report, run a second sweep over each dimension for missed items: unused exports, duplicated knowledge, error paths, untested changed contracts, cycles, naming drift, and dependency/config gaps. Do not pad: every row still needs evidence and a rule, and exemptions still apply.
 
@@ -29,7 +29,10 @@ Record each finding as a `## Review findings` table row, grading severity and ci
 
 ### 3. Report before fixing
 
-Present the `## Review findings` table below first. For a PR review, default to the report and leave fixes to a follow-up unless asked. If review-only, stop after the report. If fixing, ask approval before destructive changes: deleting files, changing public signatures, or schema/data migrations.
+Send the full report below, scores included, as its own message before the first edit. A request that also asks for fixes ("review X and fix what matters") changes what happens after the report, never the depth of step 2: finish both sweeps first.
+
+- Review-only: stop after the report. For a PR review, default to the report and leave fixes to a follow-up unless asked.
+- Fixing: continue with step 4 in the same turn. Ask approval before destructive changes: deleting files, changing public signatures, or schema/data migrations.
 
 ### 4. Fix with minimal blast radius
 
@@ -66,14 +69,19 @@ Present the `## Review findings` table below first. For a PR review, default to 
 
 For each finding, name the in-scope scoring dimension or dimensions it affects, using the checklist's letter and title. Write each Issue as one sentence: the violated rule or smell, then the evidence and its consequence; cite the rule instead of pasting its prose or theory. Keep each Solution to a fix direction.
 
-Then total counts by severity, a per-dimension coverage line (findings count or checked-clean evidence), reviewed/skipped dimensions, unaudited out-of-scope files, verification limits (what was reproduced, traced without execution, or left unresolved), and a recommended fix order that highlights the highest-leverage fixes without limiting the findings table. Keep evidence and verification limits in prose; do not add categorical verification labels or table columns. Always include the in-scope criterion scores per `review-checklist.md` and end the report with **Total score: ?/10**, even when scoring was not requested or there are no findings; mark incomplete verification provisional. Before reporting, recalculate the total from the listed criterion scores using the checklist formula and confirm the numerator, denominator, and displayed score agree. No findings: say so and skip fixes; do not invent work. When fixing, close with what was fixed and each fix's blast radius, what was left and why, and verification results, then end with the updated score.
+Then total counts by severity, a per-dimension coverage line (findings count or checked-clean evidence), reviewed/skipped dimensions, unaudited out-of-scope files, verification limits (what was reproduced, traced without execution, or left unresolved), and a recommended fix order that highlights the highest-leverage fixes without limiting the findings table. Keep evidence and verification limits in prose; do not add categorical verification labels or table columns. Always include the in-scope criterion scores per `review-checklist.md` and end the report with **Total score: ?/10**, even when scoring was not requested or there are no findings; mark incomplete verification provisional. Before reporting, recalculate the total from the listed criterion scores using the checklist formula and confirm the numerator, denominator, and displayed score agree. No findings: say so and skip fixes; do not invent work.
+
+When fixing, close with a second message:
+
+- List every row of the first table by its number as fixed or open, with each fix's blast radius and the reason an item stays open (approval, missing information, outside the slice). Never drop a row, lower its severity, or move it to a note because it was not fixed. Add a row for anything the fixes revealed or introduced.
+- Give verification results, then score again from the rows still open: an open Blocker keeps its criterion at 0. Name the open Blockers and Majors beside the updated total.
 
 ## Example
 
 Request: "Audit `src/refund/` and fix what matters."
 
-- Report: 1 Major (SRP at `src/refund/<source-file>:42`), 1 Minor (a new `fetchRefund` helper uses a banned verb); G skipped, no new input boundary.
-- Fixes: retry policy extracted (blast radius: one module and its test); helper renamed to `getRefund`.
+- Report, sent before any edit: 1 Blocker (#1, the route refunds any order without checking its owner), 1 Major (#2, SRP at `src/refund/<source-file>:42`), 1 Minor (#3, a `fetchRefund` helper uses a banned verb).
+- Fixes: #2 retry policy extracted (blast radius: one module and its test); #3 helper renamed to `getRefund`. Open: #1, because orders store no owner yet; the user has to say where it comes from.
 - Verification: unit tests, lint, and type checks pass; the re-scan finds no new violations.
-- Criteria after fixes: A-F each 2/2; G inapplicable, excluded from the denominator.
-- **Total score: 10/10** (qualitative judgment within the audited scope).
+- Criteria after fixes: A-F each 2/2; G 0/2, because Blocker #1 is open.
+- **Total score: 8.6/10** (qualitative judgment within the audited scope; 1 Blocker open).

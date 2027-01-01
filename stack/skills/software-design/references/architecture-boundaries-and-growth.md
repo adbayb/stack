@@ -8,7 +8,7 @@ A folder alone is only a convention. Encode these rules in lint, package tooling
 
 1. A module imports no other module.
 2. A feature slice imports only the entity slices of its module, through their entry point; an entity slice imports no slice.
-3. A host imports only entry points: of modules, or of slices in a flattened project. A flattened hexagonal module has no entry point of its own, so its host imports `hexagon/index.ts` and the adapter files.
+3. A host imports only entry points: of modules, or of slices in a flattened project. A flattened hexagonal module has no entry point of its own, so its host imports `hexagon/index.ts` and the adapter files. A Clean unit that serves HTTP has a second entry point, `server.ts`, and its HTTP host imports only that one.
 4. Nothing imports `hosts/`.
 5. A shared slice is imported only through its own `index.ts`. A module imports no other module except through an allowed shared slice, and a hexagon imports no shared technology helper.
 
