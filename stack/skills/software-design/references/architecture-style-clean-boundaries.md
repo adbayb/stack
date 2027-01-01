@@ -8,7 +8,7 @@ Use `eslint-plugin-boundaries` through Oxlint, rule `boundaries/dependencies` wi
 
 - Elements (`partialMatch: false`): `slice` = `src/modules/*/*` (captures `module`, `slice`), `module` = `src/modules/*`, `shared-framework` = `src/shared/frameworks/*`, `shared` = `src/shared/*`, `host` = `src/hosts/*`, in that order.
 - File categories: `entities`, `use-cases`, `adapters`, `frameworks` = `src/{modules/*/*,shared}/<category>/**/*`, so the kernel follows the same layer rules, plus `data-sources` and each driver folder (`react`, `http`) inside `frameworks`.
-- Forbidden: anything to a host; `shared` or `shared-framework` to modules and slices; module or slice to another module; host to a slice or to module internals; any non-`index` file of a shared entry point; inner layers and `shared` to `shared-framework`; a slice to sibling internals except `entities/*-entity.ts`; inner layers to any slice `index.ts`; `frameworks/react` to sibling data sources and module entry points; `frameworks/http` to React and the design system; data sources to the design system; every outward layer import. `server.ts` is an entry point for HTTP hosts only: forbid it to `frameworks/react` and web hosts.
+- Forbidden: anything to a host; `shared` or `shared-framework` to modules and slices; module or slice to another module; host to a slice or to module internals; any non-`index` file of a shared entry point; inner layers and `shared` to `shared-framework`; a slice to sibling internals except `entities/*-entity.ts`; inner layers to any slice `index.ts`; `frameworks/react` to sibling data sources and module entry points; `frameworks/http` to React and the design system; data sources to the design system; every outward layer import.
 - `no-restricted-imports` blocks every package in `entities`, `use-cases`, and `adapters`, kernel included (except the wrapped `Result` in `shared/entities/result.ts` and colocated inner-layer tests, which import the runner), and React and the design system in `frameworks/data-sources`, `frameworks/http`, and `hosts/http`. `no-restricted-globals` blocks the I/O globals listed under Dependencies in the same inner layers.
 
 ## Architecture test
@@ -34,8 +34,6 @@ Use `eslint-plugin-boundaries` through Oxlint, rule `boundaries/dependencies` wi
 | inner layer to its own slice or module `index.ts` | yes       |
 | module to another module, API or internals        | yes       |
 | host to module `index.ts`                         | no        |
-| HTTP host to module `server.ts`                   | no        |
-| web host or React file to any `server.ts`         | yes       |
 | HTTP route to React or the design system          | yes       |
 | host to slice (dynamic import)                    | yes       |
 | use case to `shared/use-cases`                    | no        |

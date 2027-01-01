@@ -32,7 +32,7 @@ src/
 │   │       ├── entities/product-entity.ts             # inner API, imported directly
 │   │       ├── adapters/product-entity-gateway.ts
 │   │       └── frameworks/
-│   │           ├── data-sources/dummy-json-data-source.ts
+│   │           ├── data-sources/dummy-json-product-data-source.ts
 │   │           └── react/product-entity-gateway-provider.tsx
 │   └── bookmark/
 │       ├── index.ts
@@ -67,39 +67,39 @@ Tests sit next to the file they exercise. The kernel serves the Clean Architectu
 
 | Slice kind    | Contains                                                                                  | Entry points                                                                                                                                                                         |
 | ------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Feature slice | `use-cases/`, `adapters/`, `frameworks/<driver>/`, `index.ts`; no entities                | `index.ts`: the view; `server.ts`: the route, when there is one                                                                                                                      |
+| Feature slice | `use-cases/`, `adapters/`, `frameworks/<driver>/`, `index.ts`; no entities                | `index.ts`: the view, and the route when there is one                                                                                                                                |
 | Entity slice  | `entities/`, `adapters/`, `frameworks/{data-sources,<driver>}/`, `index.ts`; no use cases | `index.ts` for outer code: provider, hook, and types, plus the gateway and data source classes when a host without React builds them; `entities/<entity>-entity.ts` for inner layers |
 
-The entity file is the exception to the one-entry-point rule: `index.ts` exports outer-layer code, so a use case importing it would point outward. A unit with server-only code, such as a route, has a second outer entry point, `server.ts` (Frameworks, under Rules).
+The entity file is the exception to the one-entry-point rule: `index.ts` exports outer-layer code, so a use case importing it would point outward.
 
 ## Naming
 
-| Element                 | File                                                      | Symbol                                                        |
-| ----------------------- | --------------------------------------------------------- | ------------------------------------------------------------- |
-| Use case                | `use-cases/<feature>-use-case.ts`                         | `<Feature>Interactor`                                         |
-| Input and output data   | in the use-case file                                      | `<Feature>InputData`, `<Feature>OutputData`                   |
-| Controller              | `adapters/<feature>-controller.ts`                        | `<Feature>Controller`                                         |
-| Presenter               | `adapters/<feature>-presenter.ts`                         | `<Feature>Presenter`                                          |
-| View model              | `adapters/<feature>-view-model.ts`                        | `<Feature>ViewModel`                                          |
-| Hook                    | `frameworks/react/use-<feature>.ts`                       | `use<Feature>`                                                |
-| View                    | `frameworks/react/<name>.tsx`                             | `GetProductsView`, `BookmarkButton`                           |
-| Entity                  | `entities/<entity>-entity.ts`                             | `<Entity>Entity`                                              |
-| Entity input            | in the entity file                                        | `<Entity>EntityInput`; private `<Entity>EntityAttributes`     |
-| Entity gateway boundary | in the entity file                                        | `<Entity>EntityGatewayBoundary`                               |
-| Entity gateway          | `adapters/<entity>-entity-gateway.ts`                     | `<Entity>EntityGateway`                                       |
-| Data source boundary    | in the gateway file                                       | `<Entity>DataSourceBoundary`, `<Entity>DataSourceBoundaryDto` |
-| Data source             | `frameworks/data-sources/<implementation>-data-source.ts` | `<Implementation>DataSource`                                  |
-| Gateway provider        | `frameworks/react/<entity>-entity-gateway-provider.tsx`   | `<Entity>EntityGatewayProvider`, `use<Entity>EntityGateway`   |
-| Value object            | `shared/entities/<name>-value-object.ts`                  | `<Name>ValueObject`                                           |
-| Route                   | `frameworks/http/<feature>-route.ts`                      | `<Feature>Route`                                              |
-| Host                    | `hosts/web/{index.tsx,main.tsx}`; `hosts/http/index.ts`   | `Main`; none                                                  |
-| Test                    | Colocated `<name>.test.ts` or `<name>.test.tsx`           | `get-products-controller.test.ts`                             |
+| Element                 | File                                                               | Symbol                                                        |
+| ----------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------- |
+| Use case                | `use-cases/<feature>-use-case.ts`                                  | `<Feature>Interactor`                                         |
+| Input and output data   | in the use-case file                                               | `<Feature>InputData`, `<Feature>OutputData`                   |
+| Controller              | `adapters/<feature>-controller.ts`                                 | `<Feature>Controller`                                         |
+| Presenter               | `adapters/<feature>-presenter.ts`                                  | `<Feature>Presenter`                                          |
+| View model              | `adapters/<feature>-view-model.ts`                                 | `<Feature>ViewModel`                                          |
+| Hook                    | `frameworks/react/use-<feature>.ts`                                | `use<Feature>`                                                |
+| View                    | `frameworks/react/<name>.tsx`                                      | `GetProductsView`, `BookmarkButton`                           |
+| Entity                  | `entities/<entity>-entity.ts`                                      | `<Entity>Entity`                                              |
+| Entity input            | in the entity file                                                 | `<Entity>EntityInput`; private `<Entity>EntityAttributes`     |
+| Entity gateway boundary | in the entity file                                                 | `<Entity>EntityGatewayBoundary`                               |
+| Entity gateway          | `adapters/<entity>-entity-gateway.ts`                              | `<Entity>EntityGateway`                                       |
+| Data source boundary    | in the gateway file                                                | `<Entity>DataSourceBoundary`, `<Entity>DataSourceBoundaryDto` |
+| Data source             | `frameworks/data-sources/<implementation>-<entity>-data-source.ts` | `<Implementation><Entity>DataSource`                          |
+| Gateway provider        | `frameworks/react/<entity>-entity-gateway-provider.tsx`            | `<Entity>EntityGatewayProvider`, `use<Entity>EntityGateway`   |
+| Value object            | `shared/entities/<name>-value-object.ts`                           | `<Name>ValueObject`                                           |
+| Route                   | `frameworks/http/<feature>-route.ts`                               | `<Feature>Route`                                              |
+| Host                    | `hosts/web/{index.tsx,main.tsx}`; `hosts/http/index.ts`            | `Main`; none                                                  |
+| Test                    | Colocated `<name>.test.ts` or `<name>.test.tsx`                    | `get-products-controller.test.ts`                             |
 
 Contracts end in `Boundary`. Data crossing a boundary ends in `Data` (use cases), `Dto` (data sources), or `ViewModel` (presenters).
 
-The reference has a web host only: the HTTP driver (`frameworks/http/`, `<Feature>Route`, `server.ts`, `hosts/http/`) extends it here with the same class style.
+The reference has a web host only: the HTTP driver (`frameworks/http/`, `<Feature>Route`, `hosts/http/`) extends it here with the same class style.
 
-Deliberate deviations from the reference repository, so names follow `code-style.md`: data source operations are `get`, `getMany`, and `remove` (the reference uses `read`, `readMany`, and `delete`), matching the gateway above them. Data source classes mirror their file name, `DummyJsonDataSource` in `dummy-json-data-source.ts` (the reference adds the entity: `ProductDummyJsonDataSource`, `InMemoryBookmarkDataSource`); add the entity to both names only when one entry point would export two classes with the same name. The reference slice `view-bookmarks` keeps its name in the examples, but name a new query slice `get-<noun>`. In a codebase that already follows the reference names, keep them.
+Deliberate deviations from the reference repository, so names follow `code-style.md`: data source operations are `get`, `getMany`, and `remove` (the reference uses `read`, `readMany`, and `delete`), matching the gateway above them. The reference slice `view-bookmarks` keeps its name in the examples, but name a new query slice `get-<noun>`. In a codebase that already follows the reference names, keep them.
 
 ## Dependencies
 
@@ -159,7 +159,7 @@ The rules of `architecture-modules-and-slices.md` apply unchanged. Clean Archite
 
 - `frameworks/` holds `data-sources/` (I/O) and one folder per driver technology: `react/` (anything importing React) and, when an API or command needs the slice, `http/` or `cli/`. Add the folder to the recipe and lint checks with it.
 - A route is a class, `<Feature>Route` in `frameworks/http/<feature>-route.ts` of its feature slice, not in the host. Its constructor receives the entity gateway; `execute(request)` parses the request, creates the presenter, interactor, and controller per request because they hold state, and maps the view model to a status. Add a second presenter when the output format differs from the view.
-- Export each symbol from the entry point matching who uses it. `index.ts` holds views, providers, and isomorphic code: gateways and data sources built on web standard APIs run in a browser and on a server. `server.ts`, beside it in the slice and in the module and containing re-exports only, holds server-only code: routes, and any data source using a database client or a secret, which must never reach a browser bundle. `hosts/http/` imports both; the server then loads React without using it. Only when the server cannot load React (not installed, or a runtime that rejects client React code), also re-export the gateway and data source from `server.ts` and import nothing else there.
+- Export what hosts use from the slice and module `index.ts`, whatever the driver: views and providers for a web host; routes, gateways, and data sources for an HTTP host.
 - A data source implements `<Entity>DataSourceBoundary`, usually by extending `NetworkDataSource`, and treats vendor payloads as `unknown`: `toDto` validates, then maps. Validate a list first, then each item, so one malformed item is one failure. Give network calls a timeout (`design-principles.md`); the reference client does not set one.
 - The provider builds the gateway and data source once and shares them through `createDependencyInjection`. Swapping the data source changes only the provider.
 - The hook only wires gateway, presenter, interactor, and controller, memoized, and returns `{ controller, viewModel }`. The view calls `controller.execute` in an effect and `controller.dispose` in the cleanup of an effect that depends on the controller only.
@@ -181,8 +181,8 @@ Full signatures: `architecture-style-clean-examples.md` (Shared kernel contracts
 ## Recipe
 
 1. Entity slice: entity with its gateway boundary, gateway, data source, then the provider (React) and `index.ts`.
-2. Feature slice: use case, controller, presenter, view model, then the hook, view, and `index.ts` (React), or the route and `server.ts` (HTTP).
-3. With several modules, export the views, providers, gateways, and data sources that hosts use from `modules/<module>/index.ts`, and the routes from `modules/<module>/server.ts`.
+2. Feature slice: use case, controller, presenter, view model, then the hook and view (React) or the route (HTTP), and `index.ts`.
+3. With several modules, export what the hosts use from `modules/<module>/index.ts`.
 4. Compose them in `hosts/web/main.tsx` with providers and slots, or in `hosts/http/index.ts`.
 5. Encode the dependency rules in lint and an architecture test with the first slice (`architecture-style-clean-boundaries.md`), and extend them with each new driver folder or entry point.
 6. Test each layer without React or I/O where possible: entity, gateway, data source, interactor (success, failure, out-of-order responses), presenter, controller.

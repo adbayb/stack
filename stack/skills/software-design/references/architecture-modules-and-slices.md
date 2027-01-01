@@ -91,7 +91,7 @@ There is no `features/` container and no global `controllers/`, `components/`, `
 
 ### Entry points
 
-- Reach a slice or module through its entry point, never its internals. Clean Architecture adds an entry point for its inner layers and, for server-only code such as routes, a `server.ts` (`architecture-style-clean.md`).
+- Reach a slice or module through its entry point, never its internals. Clean Architecture adds an entry point for its inner layers (`architecture-style-clean.md`).
 - In TypeScript/JavaScript, an entry point is a barrel (`index.ts` or `index.js`) containing only re-exports, including type-only ones: no local declarations or executable code. In other languages, use the idiomatic module and export conventions.
 - Export only what a consumer uses today. Keep UI behavior functions, input types, and query helpers internal, and test them by importing their file from inside the unit. Export a transport handler or route, because the host mounts it.
 - Inside a unit, import the file directly, never through the unit's own entry point: that creates cycles.

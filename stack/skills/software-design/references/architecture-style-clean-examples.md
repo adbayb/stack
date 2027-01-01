@@ -322,8 +322,8 @@ export class ProductEntityGateway
 	}
 }
 
-// product/frameworks/data-sources/dummy-json-data-source.ts
-export class DummyJsonDataSource
+// product/frameworks/data-sources/dummy-json-product-data-source.ts
+export class DummyJsonProductDataSource
 	extends NetworkDataSource<ProductDataSourceBoundaryDto>
 	implements ProductDataSourceBoundary
 {
@@ -340,7 +340,7 @@ export class DummyJsonDataSource
 		}
 
 		// isProductList and isProduct are private static type guards over `unknown`.
-		if (!DummyJsonDataSource.isProductList(result.payload)) {
+		if (!DummyJsonProductDataSource.isProductList(result.payload)) {
 			return [failure(new DomainError("unavailable", "DummyJSON returned no product list."))];
 		}
 
@@ -348,7 +348,7 @@ export class DummyJsonDataSource
 	}
 
 	protected toDto(input: unknown) {
-		if (!DummyJsonDataSource.isProduct(input)) {
+		if (!DummyJsonProductDataSource.isProduct(input)) {
 			return failure(new DomainError("invalid", "DummyJSON returned a malformed product."));
 		}
 
@@ -372,7 +372,10 @@ const { DependencyInjection, useDependencyInjection } =
 	createDependencyInjection<ProductEntityGatewayBoundary>();
 
 export const ProductEntityGatewayProvider = ({ children }: PropsWithChildren) => {
-	const entityGateway = useMemo(() => new ProductEntityGateway(new DummyJsonDataSource()), []);
+	const entityGateway = useMemo(
+		() => new ProductEntityGateway(new DummyJsonProductDataSource()),
+		[],
+	);
 
 	return <DependencyInjection entityGateway={entityGateway}>{children}</DependencyInjection>;
 };
@@ -744,24 +747,25 @@ export class GetProductsRoute {
 	}
 }
 
-// product/index.ts: isomorphic, added to the provider and hook
+// product/index.ts: added to the provider and hook
 export { ProductEntityGateway } from "./adapters/product-entity-gateway";
-export { DummyJsonDataSource } from "./frameworks/data-sources/dummy-json-data-source";
+export { DummyJsonProductDataSource } from "./frameworks/data-sources/dummy-json-product-data-source";
 
-// get-products/server.ts: server-only, never imported by a web host
+// get-products/index.ts: added to the view
 export { GetProductsRoute } from "./frameworks/http/get-products-route";
 
 // modules/catalog/index.ts: added to the views and providers
-export { DummyJsonDataSource, ProductEntityGateway } from "./product";
-
-// modules/catalog/server.ts
-export { GetProductsRoute } from "./get-products/server";
+export { GetProductsRoute } from "./get-products";
+export { DummyJsonProductDataSource, ProductEntityGateway } from "./product";
 
 // hosts/http/index.ts: one gateway per host, shared by every request
-import { DummyJsonDataSource, ProductEntityGateway } from "../../modules/catalog";
-import { GetProductsRoute } from "../../modules/catalog/server";
+import {
+	DummyJsonProductDataSource,
+	GetProductsRoute,
+	ProductEntityGateway,
+} from "../../modules/catalog";
 
-const productEntityGateway = new ProductEntityGateway(new DummyJsonDataSource());
+const productEntityGateway = new ProductEntityGateway(new DummyJsonProductDataSource());
 const getProductsRoute = new GetProductsRoute(productEntityGateway);
 
 // Mount a closure, not the bare method, which would lose `this`.
