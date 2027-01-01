@@ -16,14 +16,11 @@ Own the code design rules and apply them in two modes: write (create or change c
 
 Bare acronyms are expanded once here; references rely on this glossary.
 
-- **SOLID**: Single Responsibility, Open/Closed, Liskov Substitution, Interface Segregation, Dependency Inversion.
+- **SOLID**: Single Responsibility, Open/Closed, Liskov Substitution, Interface Segregation, Dependency Inversion. **SRP / OCP / LSP / ISP / DIP**: the five SOLID principles, in order.
 - **GRASP**: General Responsibility Assignment Software Patterns. **GoF**: Gang of Four.
-- **SRP / OCP / LSP / ISP / DIP**: the five SOLID principles, in order.
-- **YAGNI**: You Aren't Gonna Need It. **KISS**: Keep It Simple, Stupid. **DRY**: Don't Repeat Yourself.
-- **POLA**: Principle of Least Astonishment. **CQS**: Command Query Separation. **CQRS**: Command Query Responsibility Segregation.
+- **YAGNI**: You Aren't Gonna Need It. **KISS**: Keep It Simple, Stupid. **DRY**: Don't Repeat Yourself. **POLA**: Principle of Least Astonishment. **CQS**: Command Query Separation. **CQRS**: Command Query Responsibility Segregation.
 - **FIRST**: Fast, Independent, Repeatable, Self-validating, Timely. **MVC**: Model-View-Controller. **MVP**: Model-View-Presenter. **MVVM**: Model-View-ViewModel.
-- **API**: Application Programming Interface. **SPI**: Service Provider Interface. **I/O**: Input/Output. **DB**: database. **DTO**: Data Transfer Object. **ORM**: Object-Relational Mapper. **SDK**: Software Development Kit. **HTTP**: Hypertext Transfer Protocol. **CLI**: Command-Line Interface.
-- **DI**: Dependency Injection. **ID**: identifier. **OO**: object-oriented. **SQL**: Structured Query Language. **UI**: user interface. **JSON**: JavaScript Object Notation. **ASCII**: American Standard Code for Information Interchange. **PR**: pull request. **CRUD**: Create, Read, Update, Delete. **OWASP**: Open Worldwide Application Security Project. **CORS**: Cross-Origin Resource Sharing. **CSP**: Content Security Policy. **CSRF**: Cross-Site Request Forgery. **HTML**: HyperText Markup Language. **HSTS**: HTTP Strict Transport Security. **SSRF**: Server-Side Request Forgery. **TLS**: Transport Layer Security. **XML**: Extensible Markup Language. **CI**: continuous integration.
+- **API**: Application Programming Interface. **SPI**: Service Provider Interface. **I/O**: Input/Output. **DB**: database. **DTO**: Data Transfer Object. **ORM**: Object-Relational Mapper. **SDK**: Software Development Kit. **HTTP**: Hypertext Transfer Protocol. **CLI**: Command-Line Interface. **DI**: Dependency Injection. **ID**: identifier. **OO**: object-oriented. **SQL**: Structured Query Language. **UI**: user interface. **JSON**: JavaScript Object Notation. **ASCII**: American Standard Code for Information Interchange. **PR**: pull request. **CRUD**: Create, Read, Update, Delete. **OWASP**: Open Worldwide Application Security Project. **CORS**: Cross-Origin Resource Sharing. **CSP**: Content Security Policy. **CSRF**: Cross-Site Request Forgery. **HTML**: HyperText Markup Language. **HSTS**: HTTP Strict Transport Security. **SSRF**: Server-Side Request Forgery. **TLS**: Transport Layer Security. **XML**: Extensible Markup Language. **CI**: continuous integration.
 
 ## Workflow
 
@@ -59,7 +56,10 @@ Ask when a wrong guess is costly; otherwise choose the sensible default and stat
 
 - Load `references/design-principles.md` before defining classes, modules, interfaces, or dependencies, and for sharing, collaboration, resource ownership, and retry safety.
 - Load `references/design-patterns.md` before introducing a named pattern; use one only for present pain.
-- Keep larger cleanups separate from the current change, but hold every line you add or rewrite to these rules even when its neighbors break them: never carry an interpolated query, a swallowed error, or a boolean flag into new code. Also parameterize any interpolated query in a function you change, even when a new check already restricts its input. Change the shared contract it needs (for example query parameters), or stop and say what blocks it.
+- New and rewritten code follows these rules, even when the surrounding code does not: do not copy its interpolated queries, swallowed errors, or boolean flags.
+- In a function you change, also parameterize any interpolated query already there, even when a new check restricts its input.
+- If this requires changing a shared contract (for example, `db.query` must accept parameters), change it, or stop and say what blocks it.
+- Report other existing problems instead of fixing them, and keep larger cleanups in a separate change.
 
 ### 5. Make it clean, tested, secure
 
