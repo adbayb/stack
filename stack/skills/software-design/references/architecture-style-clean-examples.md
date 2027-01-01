@@ -744,15 +744,23 @@ export class GetProductsRoute {
 	}
 }
 
-// product/server.ts: the React-free entry point, beside index.ts
+// product/index.ts: isomorphic, added to the provider and hook
 export { ProductEntityGateway } from "./adapters/product-entity-gateway";
 export { DummyJsonDataSource } from "./frameworks/data-sources/dummy-json-data-source";
 
+// get-products/server.ts: server-only, never imported by a web host
+export { GetProductsRoute } from "./frameworks/http/get-products-route";
+
+// modules/catalog/index.ts: added to the views and providers
+export { DummyJsonDataSource, ProductEntityGateway } from "./product";
+
 // modules/catalog/server.ts
 export { GetProductsRoute } from "./get-products/server";
-export { DummyJsonDataSource, ProductEntityGateway } from "./product/server";
 
 // hosts/http/index.ts: one gateway per host, shared by every request
+import { DummyJsonDataSource, ProductEntityGateway } from "../../modules/catalog";
+import { GetProductsRoute } from "../../modules/catalog/server";
+
 const productEntityGateway = new ProductEntityGateway(new DummyJsonDataSource());
 const getProductsRoute = new GetProductsRoute(productEntityGateway);
 

@@ -13,7 +13,7 @@ Restructure the `software-design` architecture references around two separate de
 - External links moved from `sources.md` and inline text to a closing `## Resources` section in each reference; `context-engineering` now allows that layout.
 - `code-security.md` covers every OWASP Top 10:2025 category. New guidance covers authorization placement, host configuration, observability, schema changes, library entry points, calls between modules, and moving from global technical folders to slices; each style has an HTTP example.
 - The `AGENTS.md` templates point at the skill's testing and security rules without naming a file.
-- `architecture-boundaries-and-growth.md` owns boundary checks, growth, migration, and parallel work, loaded only for those tasks. Clean Architecture gains HTTP driver rules: routes in `frameworks/http/` and a React-free `server.ts` entry point.
+- `architecture-boundaries-and-growth.md` owns boundary checks, growth, migration, and parallel work, loaded only for those tasks. Clean Architecture gains HTTP driver rules: routes in `frameworks/http/` exported from a `server.ts` entry point for server-only code.
 - `code-style.md` adds TypeScript casing, type-only imports, and private member rules, and allows `All` in a name when a subset or page also exists.
 - "Review and fix" requests now send the full report before the first edit, and every finding left open stays in the table and counts in the updated score. Missing authorization on a traced path is a Blocker.
 - `architecture-style-hexagonal-boundaries.md`, `architecture-style-clean-boundaries.md`, and `architecture-modules-and-slices-examples.md` load on demand, so changes inside an existing unit read less.

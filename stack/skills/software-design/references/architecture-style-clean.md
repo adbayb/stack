@@ -65,12 +65,12 @@ Tests sit next to the file they exercise. The kernel serves the Clean Architectu
 
 ## Slice kinds
 
-| Slice kind    | Contains                                                                                  | Entry points                                                                                                                                           |
-| ------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Feature slice | `use-cases/`, `adapters/`, `frameworks/<driver>/`, `index.ts`; no entities                | `index.ts`: the view; `server.ts`: the route, when there is one                                                                                        |
-| Entity slice  | `entities/`, `adapters/`, `frameworks/{data-sources,<driver>}/`, `index.ts`; no use cases | `index.ts` for React code, `entities/<entity>-entity.ts` for inner layers, `server.ts` for the gateway and data source classes, when there is a server |
+| Slice kind    | Contains                                                                                  | Entry points                                                                                                                                                                         |
+| ------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Feature slice | `use-cases/`, `adapters/`, `frameworks/<driver>/`, `index.ts`; no entities                | `index.ts`: the view; `server.ts`: the route, when there is one                                                                                                                      |
+| Entity slice  | `entities/`, `adapters/`, `frameworks/{data-sources,<driver>}/`, `index.ts`; no use cases | `index.ts` for outer code: provider, hook, and types, plus the gateway and data source classes when a host without React builds them; `entities/<entity>-entity.ts` for inner layers |
 
-These extra entry points are the exceptions to the one-entry-point rule, for one reason: `index.ts` exports React code, so a use case or a server importing it would depend on React. With several modules, a module has the same pair: `index.ts` and, when it serves HTTP, `server.ts`.
+The entity file is the exception to the one-entry-point rule: `index.ts` exports outer-layer code, so a use case importing it would point outward. A unit with server-only code, such as a route, has a second outer entry point, `server.ts` (Frameworks, under Rules).
 
 ## Naming
 
@@ -103,14 +103,14 @@ Deliberate deviations from the reference repository, so names follow `code-style
 
 ## Dependencies
 
-| Layer                     | May import                                                                                                     | Must not import                                                      |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `entities`                | Own entities, `shared/entities`                                                                                | Every outer layer, packages, I/O globals                             |
-| `use-cases`               | Entities, `shared/{entities,use-cases}`                                                                        | Adapters, frameworks, packages, I/O globals                          |
-| `adapters`                | Use cases, entities, `shared/{entities,use-cases,adapters}`                                                    | Frameworks, packages, I/O globals                                    |
-| `frameworks/data-sources` | Adapter contracts, entities, inner kernel layers, `shared/frameworks/data-sources`                             | React, design system                                                 |
-| `frameworks/http`         | Every inner layer, its own data sources, `server.ts` of an entity slice in the module                          | React, design system, any `index.ts` exporting React, feature slices |
-| `frameworks/react`        | Every inner layer, its own data sources, every shared entry point, `index.ts` of an entity slice in the module | Data sources of another slice, feature slices, module entry points   |
+| Layer                     | May import                                                                                                     | Must not import                                                    |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `entities`                | Own entities, `shared/entities`                                                                                | Every outer layer, packages, I/O globals                           |
+| `use-cases`               | Entities, `shared/{entities,use-cases}`                                                                        | Adapters, frameworks, packages, I/O globals                        |
+| `adapters`                | Use cases, entities, `shared/{entities,use-cases,adapters}`                                                    | Frameworks, packages, I/O globals                                  |
+| `frameworks/data-sources` | Adapter contracts, entities, inner kernel layers, `shared/frameworks/data-sources`                             | React, design system                                               |
+| `frameworks/http`         | Every inner layer, its own data sources, `entities/<entity>-entity.ts` of an entity slice in the module        | React, design system, feature slices                               |
+| `frameworks/react`        | Every inner layer, its own data sources, every shared entry point, `index.ts` of an entity slice in the module | Data sources of another slice, feature slices, module entry points |
 
 The I/O globals blocked in inner layers are `document`, `fetch`, `globalThis`, `localStorage`, `navigator`, `sessionStorage`, `window`, `WebSocket`, and `XMLHttpRequest`. The kernel follows the same rows; its only package is the `Result` library, wrapped in `shared/entities/result.ts`, and colocated inner-layer tests are exempt from the package ban so they can import the test runner.
 
@@ -159,7 +159,7 @@ The rules of `architecture-modules-and-slices.md` apply unchanged. Clean Archite
 
 - `frameworks/` holds `data-sources/` (I/O) and one folder per driver technology: `react/` (anything importing React) and, when an API or command needs the slice, `http/` or `cli/`. Add the folder to the recipe and lint checks with it.
 - A route is a class, `<Feature>Route` in `frameworks/http/<feature>-route.ts` of its feature slice, not in the host. Its constructor receives the entity gateway; `execute(request)` parses the request, creates the presenter, interactor, and controller per request because they hold state, and maps the view model to a status. Add a second presenter when the output format differs from the view.
-- A server must not load React. Since `index.ts` exports React code, expose routes, gateways, and data sources through a `server.ts` entry point beside it, in the slice and in the module, containing re-exports only; `hosts/http/` imports the module `server.ts` and mounts the routes.
+- Export each symbol from the entry point matching who uses it. `index.ts` holds views, providers, and isomorphic code: gateways and data sources built on web standard APIs run in a browser and on a server. `server.ts`, beside it in the slice and in the module and containing re-exports only, holds server-only code: routes, and any data source using a database client or a secret, which must never reach a browser bundle. `hosts/http/` imports both; the server then loads React without using it. Only when the server cannot load React (not installed, or a runtime that rejects client React code), also re-export the gateway and data source from `server.ts` and import nothing else there.
 - A data source implements `<Entity>DataSourceBoundary`, usually by extending `NetworkDataSource`, and treats vendor payloads as `unknown`: `toDto` validates, then maps. Validate a list first, then each item, so one malformed item is one failure. Give network calls a timeout (`design-principles.md`); the reference client does not set one.
 - The provider builds the gateway and data source once and shares them through `createDependencyInjection`. Swapping the data source changes only the provider.
 - The hook only wires gateway, presenter, interactor, and controller, memoized, and returns `{ controller, viewModel }`. The view calls `controller.execute` in an effect and `controller.dispose` in the cleanup of an effect that depends on the controller only.
@@ -180,9 +180,9 @@ Full signatures: `architecture-style-clean-examples.md` (Shared kernel contracts
 
 ## Recipe
 
-1. Entity slice: entity with its gateway boundary, gateway, data source, then the provider and `index.ts` (React) or `server.ts` (HTTP).
-2. Feature slice: use case, controller, presenter, view model, then the hook, view, and `index.ts` (React) or the route and `server.ts` (HTTP).
-3. With several modules, export the views and providers from `modules/<module>/index.ts`, the routes, gateways, and data sources from `modules/<module>/server.ts`.
+1. Entity slice: entity with its gateway boundary, gateway, data source, then the provider (React) and `index.ts`.
+2. Feature slice: use case, controller, presenter, view model, then the hook, view, and `index.ts` (React), or the route and `server.ts` (HTTP).
+3. With several modules, export the views, providers, gateways, and data sources that hosts use from `modules/<module>/index.ts`, and the routes from `modules/<module>/server.ts`.
 4. Compose them in `hosts/web/main.tsx` with providers and slots, or in `hosts/http/index.ts`.
 5. Encode the dependency rules in lint and an architecture test with the first slice (`architecture-style-clean-boundaries.md`), and extend them with each new driver folder or entry point.
 6. Test each layer without React or I/O where possible: entity, gateway, data source, interactor (success, failure, out-of-order responses), presenter, controller.
