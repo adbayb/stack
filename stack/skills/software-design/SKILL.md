@@ -33,8 +33,8 @@ Ask when a wrong guess is costly; otherwise choose the sensible default and stat
 
 - Write: the user asks to build, add, change, fix, or refactor code. Run steps 2 to 5 in order and never load the `review` references.
 - Design question: the user asks where code should live, how to structure it, or which architecture or pattern fits, without asking for the change. Read the code involved, run the parts of steps 2 to 4 that answer the question, and reply with the recommendation; edit nothing.
-- Review: the user asks to review, audit, assess, or score existing code or a pull request. Run step 6 only; it loads the rule references each check needs.
-- Unclear (for example "look at `src/refund/`" or "what about this module?"): ask one question before loading any reference, such as "Should I review it and report findings first, or change the code directly?" Never edit code in review mode before the report.
+- Review: the user asks to review, audit, assess, or score existing code or a pull request. Run step 6 only; it loads the rule references each check needs. Never edit code before the report.
+- Unclear (for example "take a look at `src/refund/`" or "what about this module?"): the request names code but neither a change, a question, nor a judgment. Reply with one question only, such as "Should I review it and report findings first, or change the code directly?", then stop: load no reference and list no findings, because a full review is not a safe default.
 
 ### 2. Shape the module and slice
 
@@ -59,11 +59,11 @@ Ask when a wrong guess is costly; otherwise choose the sensible default and stat
 
 - Load `references/design-principles.md` before defining classes, modules, interfaces, or dependencies, and for sharing, collaboration, resource ownership, and retry safety.
 - Load `references/design-patterns.md` before introducing a named pattern; use one only for present pain.
-- Keep larger cleanups separate from the current change.
+- Keep larger cleanups separate from the current change, but hold every line you add or rewrite to these rules even when its neighbors break them: never carry an interpolated query, a swallowed error, or a boolean flag into new code. Change the shared contract it needs (for example query parameters), or stop and say what blocks it.
 
 ### 5. Make it clean, tested, secure
 
-- Recheck the change against `references/code-style.md`, load `references/code-testing-refactoring.md` and `references/code-security.md`, and scan `references/code-smells.md` against touched code.
+- Before writing the code, load `references/code-testing-refactoring.md`, `references/code-security.md`, and `references/code-smells.md`, plus any reference steps 2 to 4 require that is not loaded yet; afterwards, recheck the change against them and `references/code-style.md`.
 - Re-read the whole diff for parallel code paths, special cases an existing general path already handles, and dead code; fold them into the general path before finishing.
 - Run relevant tests and record verification.
 - For a non-trivial contract change (public API, cross-slice dependency, or security), offer a review-mode pass, run in a fresh context when available; do not run it unprompted.
@@ -82,7 +82,7 @@ Write mode: for a non-trivial implementation, close with a short design note cov
 - Principles/patterns: only those that changed a decision.
 - Testability and verification: how the domain is tested without I/O; what ran.
 
-Do not repeat the change summary or dump theory. When the final write step calls for it, end with one line offering a review-mode pass (fresh context when available); run it only if the user accepts.
+Do not repeat the change summary or dump theory. When the change adds or alters a public API, a cross-slice dependency, or a security control, the last line MUST offer a review-mode pass (fresh context when available); run it only if the user accepts.
 
 Design question: the recommendation first, then the deciding signal, the resulting location or folder shape, and what would change the answer.
 

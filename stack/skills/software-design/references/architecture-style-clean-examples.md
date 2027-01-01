@@ -698,6 +698,8 @@ The entity, use case, controller, and presenter stay unchanged. Add `http` to th
 
 ```ts
 // get-products/frameworks/http/get-products-route.ts: replaces the hook and the view
+const MAX_QUERY_LENGTH = 100; // longer than any search a person types, short enough to reject abuse
+
 export const createGetProductsRoute = (entityGateway: ProductEntityGatewayBoundary) => {
 	return async (request: Request): Promise<Response> => {
 		const { searchParams } = new URL(request.url);
@@ -705,7 +707,7 @@ export const createGetProductsRoute = (entityGateway: ProductEntityGatewayBounda
 		const sort = searchParams.get("sort") ?? "default";
 
 		// isSort is a type guard over the allowed values.
-		if (!isSort(sort)) {
+		if (query.length > MAX_QUERY_LENGTH || !isSort(sort)) {
 			return Response.json({ code: "invalid-search" }, { status: 400 });
 		}
 
@@ -728,6 +730,7 @@ export const createGetProductsRoute = (entityGateway: ProductEntityGatewayBounda
 
 		const { errors, products } = viewModel.payload;
 
+		// With a failure and no product, an empty 200 would wrongly claim that nothing matches.
 		return Response.json(
 			{ errors, products },
 			{ status: errors.length > 0 && products.length === 0 ? 503 : 200 },
