@@ -39,7 +39,7 @@ Ask when a wrong guess is costly; otherwise choose the sensible default and stat
 ### 2. Shape the module and slice
 
 - Load `references/code-style.md`; identify the target language's module, test, naming, and documentation conventions. When the change adds no module, slice, host, or driver, load only the core reference of its inner style (table below), then continue with step 3.
-- Load `references/architecture-modules-and-slices.md`; identify the modules (with only one, no `modules/` folder) and the slice before writing code. Load `references/architecture-modules-and-slices-examples.md` only for a second module or a call between modules, and `references/architecture-boundaries-and-growth.md` only to add or change boundary checks, split or merge units, migrate technical folders, or share work between writers.
+- Otherwise, load `references/architecture-modules-and-slices.md`; identify the modules (with only one, no `modules/` folder) and the slice before writing code. Load `references/architecture-modules-and-slices-examples.md` only for a second module or a call between modules, and `references/architecture-boundaries-and-growth.md` only to add or change boundary checks, split or merge units, migrate technical folders, or share work between writers.
 - Identify the inner style. In a unit that already has one, keep it; otherwise load `references/architecture-style-selection.md` and choose per module or slice. Then load that style's core reference before the first edit, also when adding a driver, host, or route. Load its examples only for the first slice, pattern, or driver of that kind, or when a worked example is needed. Load its boundary checks when creating the first unit of that style or adding a layer, driver folder, or entry point, and update them in the same change.
 
 | Inner style                               | Core reference                               | Examples                                              | Boundary checks                                         |
@@ -59,7 +59,7 @@ Ask when a wrong guess is costly; otherwise choose the sensible default and stat
 
 - Load `references/design-principles.md` before defining classes, modules, interfaces, or dependencies, and for sharing, collaboration, resource ownership, and retry safety.
 - Load `references/design-patterns.md` before introducing a named pattern; use one only for present pain.
-- Keep larger cleanups separate from the current change, but hold every line you add or rewrite to these rules even when its neighbors break them: never carry an interpolated query, a swallowed error, or a boolean flag into new code. Change the shared contract it needs (for example query parameters), or stop and say what blocks it.
+- Keep larger cleanups separate from the current change, but hold every line you add or rewrite to these rules even when its neighbors break them: never carry an interpolated query, a swallowed error, or a boolean flag into new code. Also parameterize any interpolated query in a function you change, even when a new check already restricts its input. Change the shared contract it needs (for example query parameters), or stop and say what blocks it.
 
 ### 5. Make it clean, tested, secure
 
