@@ -21,9 +21,8 @@ Bare acronyms are expanded once here; references rely on this glossary.
 - **SRP / OCP / LSP / ISP / DIP**: the five SOLID principles, in order.
 - **YAGNI**: You Aren't Gonna Need It. **KISS**: Keep It Simple, Stupid. **DRY**: Don't Repeat Yourself.
 - **POLA**: Principle of Least Astonishment. **CQS**: Command Query Separation. **CQRS**: Command Query Responsibility Segregation.
-- **FIRST**: Fast, Independent, Repeatable, Self-validating, Timely.
-- **REST**: Representational State Transfer. **RPC**: Remote Procedure Call. **MVC**: Model-View-Controller. **MVP**: Model-View-Presenter. **MVVM**: Model-View-ViewModel.
-- **API**: Application Programming Interface. **I/O**: Input/Output. **DB**: database. **DTO**: Data Transfer Object. **ORM**: Object-Relational Mapper. **SDK**: Software Development Kit. **HTTP**: Hypertext Transfer Protocol. **CLI**: Command-Line Interface. **FS**: file system.
+- **FIRST**: Fast, Independent, Repeatable, Self-validating, Timely. **REST**: Representational State Transfer. **RPC**: Remote Procedure Call. **MVC**: Model-View-Controller. **MVP**: Model-View-Presenter. **MVVM**: Model-View-ViewModel.
+- **API**: Application Programming Interface. **SPI**: Service Provider Interface. **I/O**: Input/Output. **DB**: database. **DTO**: Data Transfer Object. **ORM**: Object-Relational Mapper. **SDK**: Software Development Kit. **HTTP**: Hypertext Transfer Protocol. **CLI**: Command-Line Interface. **FS**: file system.
 - **DI**: Dependency Injection. **ID**: identifier. **OO**: object-oriented. **SQL**: Structured Query Language. **UI**: user interface. **JSON**: JavaScript Object Notation. **ASCII**: American Standard Code for Information Interchange. **PR**: pull request. **CRUD**: Create, Read, Update, Delete.
 
 ## Workflow
@@ -39,8 +38,7 @@ Ask when a wrong guess is costly; otherwise choose the sensible default and stat
 ### 2. Shape the module and slice
 
 - Load `references/code-language-conventions.md`; decide the target language's module, test, naming, and documentation conventions. Stop here for changes that add no unit to an existing structure.
-- Load `references/architecture-style-selection.md` and `references/architecture-modules-and-slices.md`; identify the modules (with only one, no `modules/` folder) and the slice before writing code. These rules are the same for every inner style.
-- Choose the inner style per module or slice, then load only its reference: `references/architecture-style-flat.md` for flat slices and their patterns (transaction script by default), `references/architecture-style-hexagonal.md` for a hexagon in a module or one slice, or `references/architecture-style-clean.md` for a Clean module.
+- Load `references/architecture-style-selection.md` and `references/architecture-modules-and-slices.md`; identify the modules (with only one, no `modules/` folder) and the slice before writing code. These rules are the same for every inner style. Choose the inner style per module or slice, then load only its core reference: `references/architecture-style-flat.md` for flat slices and their patterns (transaction script by default), `references/architecture-style-hexagonal.md` for a hexagon in a module or one slice, or `references/architecture-style-clean.md` for a Clean module. Load the matching examples appendix (`references/architecture-style-flat-examples.md`, `references/architecture-style-hexagonal-examples.md`, or `references/architecture-style-clean-examples.md`) only when building the first slice of that style or pattern or when a worked example is needed.
 - State the modules, the style, and the deciding signal in one sentence.
 
 ### 3. Design the public surface
@@ -63,8 +61,7 @@ Ask when a wrong guess is costly; otherwise choose the sensible default and stat
 
 ### 7. Make it clean, tested, secure
 
-- Load `references/code-style.md`, `references/code-testing-refactoring.md`, and `references/code-security.md` before finishing.
-- Scan `references/code-smells.md` against touched code.
+- Load `references/code-style.md`, `references/code-testing-refactoring.md`, and `references/code-security.md` before finishing, and scan `references/code-smells.md` against touched code.
 - Re-read the whole diff for parallel code paths, special cases an existing general path already handles, and dead code; fold them into the general path before finishing.
 - Run relevant tests and record verification.
 - For a non-trivial contract change (public API, cross-slice dependency, or security), offer a review-mode pass, run in a fresh context when available; do not run it unprompted.
@@ -83,9 +80,7 @@ Write mode: for a non-trivial implementation, close with a short design note cov
 - Principles/patterns: only those that changed a decision.
 - Testability and verification: how the domain is tested without I/O; what ran.
 
-Do not repeat the change summary or dump theory.
-
-When the final write step calls for it, end with one line offering a review-mode pass (fresh context when available); run it only if the user accepts.
+Do not repeat the change summary or dump theory. When the final write step calls for it, end with one line offering a review-mode pass (fresh context when available); run it only if the user accepts.
 
 Review mode: the findings report defined in `references/review.md`, which replaces the design note.
 

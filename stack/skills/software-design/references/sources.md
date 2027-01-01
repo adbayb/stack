@@ -9,6 +9,8 @@ External sources, including these, are non-normative: repo rules and this skill 
 - Hexagonal architecture: https://github.com/adbayb/hexagonal-architecture (reference implementation), https://alistair.cockburn.us/hexagonal-architecture/, and https://jmgarridopaz.github.io/content/hexagonalarchitecture-ig/intro.html
 - Hexagon layout (domain / ports / use cases): https://reflectoring.io/spring-hexagonal/ and https://devonfw.github.io/docs/java/current/architecture/hexagonal_architecture.html
 - Clean architecture: https://github.com/adbayb/clean-architecture (reference implementation) and https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html
+- Onion architecture: https://jeffreypalermo.com/2008/07/the-onion-architecture-part-1/
+- Self-contained systems: https://scs-architecture.org/
 
 ## Design
 

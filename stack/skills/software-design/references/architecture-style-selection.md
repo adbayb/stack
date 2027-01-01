@@ -62,22 +62,23 @@ State the result in one sentence with the deciding signal: "One module, so no `m
 
 ## Compare
 
-The three reference repositories implement a similar catalog with the same `catalog` and `bookmark` modules, so their inner structures compare directly. Counts exclude tests and entry points.
+The three reference repositories implement a similar catalog with the same `catalog` and `bookmark` modules, so their inner structures compare directly. Counts exclude tests and entry points. Layered architecture answers which technical role owns code (controllers, services, repositories) and can still be combined with modules and slices; Onion Architecture organizes layers with dependencies pointing toward the domain. Hexagonal leaves the hexagon internal structure open where Clean prescribes its roles, although either can support domain-driven design without requiring it. A self-contained system (SCS) is a separately operated system owning its UI, logic, and data; a slice is not automatically one.
 
-|                              | Flat                              | Hexagonal                                    | Clean                                                      |
-| ---------------------------- | --------------------------------- | -------------------------------------------- | ---------------------------------------------------------- |
-| Boundary added by the style  | None beyond the slice             | Inside versus outside                        | Layers inside each slice                                   |
-| Files to add a query with UI | 2: function, view                 | 3: driver port, use case, view               | 6: use case, controller, presenter, view model, hook, view |
-| Files to add a data provider | Usually 0: inline or thin wrapper | 2: driven port, adapter                      | 4: entity, gateway, data source, provider                  |
-| Output                       | Returned value                    | Returned plain data, formatted by the driver | Pushed to a presenter, consumed as a view model            |
-| Test without I/O             | Functions with passed-in I/O      | Use cases with driven doubles                | Every inner layer                                          |
-| Main risk                    | Rules duplicated across slices    | Ports without a purpose                      | Ceremony without rules to protect                          |
+|                              | Flat                                                              | Hexagonal                                    | Clean                                                      |
+| ---------------------------- | ----------------------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------------- |
+| Boundary added by the style  | None beyond the slice                                             | Inside versus outside                        | Layers inside each slice                                   |
+| Files to add a query with UI | 2: function, view                                                 | 3: driver port, use case, view               | 6: use case, controller, presenter, view model, hook, view |
+| Files to add a data provider | Usually 0: inline or thin wrapper                                 | 2: driven port, adapter                      | 4: entity, gateway, data source, provider                  |
+| Output                       | Returned value                                                    | Returned plain data, formatted by the driver | Pushed to a presenter, consumed as a view model            |
+| Test without I/O             | Functions with passed-in I/O                                      | Use cases with driven doubles                | Every inner layer                                          |
+| Main risk                    | Rules duplicated across slices; cross-cutting changes span slices | Ports without a purpose                      | Ceremony without rules to protect                          |
 
 ## Grow or shrink
 
 - Flat to hexagonal: move rules into `domain/` and `use-cases/`, name a driven port for each I/O need, move the I/O code and views into adapters, and keep the public entry point.
 - Hexagonal to Clean: split entities into entity slices and use cases into feature slices, then add presenters where output needs them.
 - Upgrade one slice or module at a time, with its behavior covered by tests first.
+- Before switching an inner style behind the same entry point, adapt the lint and architecture patterns that assumed the previous style; the reference checks expect one style everywhere until you do.
 - Shrink too: when ports or layers only forward calls, inline them.
 
 ## What not to do
@@ -86,3 +87,4 @@ The three reference repositories implement a similar catalog with the same `cata
 - Do not lump all infrastructure in one tree (`infra/` with web controllers next to database repositories) without import checks: outer code can then call other outer code around the domain (Périphérique antipattern). Group by adapter and keep every crossing behind a port.
 - Do not share a database-shaped type across slices. Map at each boundary.
 - Do not add an event bus, CQRS, or a microservice split until a slice outgrows in-process calls (Gall's Law: evolve from a working simple system).
+- Do not present Clean layers as enterprise grade by themselves: operational and security requirements still need their own solutions.

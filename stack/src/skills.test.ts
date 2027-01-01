@@ -19,12 +19,20 @@ const QUOTED_DESCRIPTION = /^description:\s*"(?:[^"\\]|\\.)*"$/mu;
 const MAX_DESCRIPTION_LENGTH = 1024;
 const MAX_SKILL_NAME_LENGTH = 64;
 const MAX_MARKDOWN_LINES = 100;
+// Character budgets stop the line budget being met with ever-longer lines, and bound what one mode loads.
+const MAX_NON_EXEMPT_REFERENCE_CHARS = 15_000;
+const MAX_EXEMPT_REFERENCE_CHARS = 34_000;
+const MAX_WRITE_LOAD_CHARS = 100_000;
+const MAX_REVIEW_LOAD_CHARS = 32_000;
 
 // Architecture references carry full layouts and worked code: exhaustive by design.
 const BUDGET_EXEMPT_REFERENCES = new Set([
 	"architecture-modules-and-slices.md",
+	"architecture-style-clean-examples.md",
 	"architecture-style-clean.md",
+	"architecture-style-flat-examples.md",
 	"architecture-style-flat.md",
+	"architecture-style-hexagonal-examples.md",
 	"architecture-style-hexagonal.md",
 ]);
 
@@ -425,7 +433,72 @@ describe("skills", () => {
 			}
 		}
 	});
+
+	test("should keep software-design load paths within the character budget", () => {
+		const skillDirectory = resolve(SKILLS_DIRECTORY, "software-design");
+
+		const referenceChars = (reference: string) => {
+			return readFileSync(resolve(skillDirectory, "references", reference), "utf8").length;
+		};
+
+		const skillChars = readFileSync(resolve(skillDirectory, "SKILL.md"), "utf8").replace(
+			FRONTMATTER,
+			"",
+		).length;
+
+		for (const reference of getReferenceFiles(skillDirectory)) {
+			const budget = getReferenceCharBudget(reference);
+
+			expect(
+				referenceChars(reference),
+				`software-design/references/${reference}: exceeds the ${budget}-character load budget. Shorten it or move worked examples to an exempt appendix.`,
+			).toBeLessThanOrEqual(budget);
+		}
+
+		// The references every write-mode run loads before its conditional steps, per inner style, examples excluded.
+		const alwaysLoaded = [
+			"code-security.md",
+			"code-smells.md",
+			"code-style.md",
+			"code-testing-refactoring.md",
+			"code-language-conventions.md",
+			"architecture-modules-and-slices.md",
+			"architecture-style-selection.md",
+		];
+
+		for (const style of [
+			"architecture-style-clean.md",
+			"architecture-style-flat.md",
+			"architecture-style-hexagonal.md",
+		]) {
+			const loadChars =
+				skillChars +
+				alwaysLoaded.reduce((total, reference) => {
+					return total + referenceChars(reference);
+				}, 0) +
+				referenceChars(style);
+
+			expect(
+				loadChars,
+				`software-design write load with ${style}: exceeds the ${MAX_WRITE_LOAD_CHARS}-character budget. Move detail to an appendix or shorten a core reference.`,
+			).toBeLessThanOrEqual(MAX_WRITE_LOAD_CHARS);
+		}
+
+		const reviewLoadChars =
+			skillChars + referenceChars("review.md") + referenceChars("review-checklist.md");
+
+		expect(
+			reviewLoadChars,
+			`software-design review load: exceeds the ${MAX_REVIEW_LOAD_CHARS}-character budget. Shorten the checklist prompts; the rule references own the rules.`,
+		).toBeLessThanOrEqual(MAX_REVIEW_LOAD_CHARS);
+	});
 });
+
+const getReferenceCharBudget = (reference: string) => {
+	return BUDGET_EXEMPT_REFERENCES.has(reference)
+		? MAX_EXEMPT_REFERENCE_CHARS
+		: MAX_NON_EXEMPT_REFERENCE_CHARS;
+};
 
 const getSkillPaths = () => {
 	return getSkillDirectories().map((directory) => {
