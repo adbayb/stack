@@ -4,7 +4,7 @@ Worked example for `architecture-modules-and-slices.md`. Load it only when addin
 
 ## Example
 
-Two modules that do not know each other, composed by the host. The slices are flat; their code is in `architecture-style-flat.md`.
+Two modules that do not know each other, composed by the host. The slices are flat; their code is in `architecture-style-flat-examples.md` (Transaction script).
 
 ```ts
 // modules/bookmark/bookmark/index.ts: entity slice shared by the two feature slices
@@ -25,7 +25,45 @@ export { ToggleBookmarkButton } from "./toggle-bookmark";
 export { GetProductsView } from "./get-products";
 ```
 
-The catalog view declares the `actionSlot` prop and knows no bookmark. The host creates the bookmark store once, fills the slots with `ToggleBookmarkButton`, and mounts `Main` under `StrictMode` behind a root-element guard; the full host code is in `architecture-style-flat-examples.md` (Transaction script) and `architecture-style-hexagonal-examples.md`.
+The catalog view declares the `actionSlot` prop and knows no bookmark. The host creates the bookmark store once and fills the slots:
+
+```tsx
+// hosts/web/main.tsx: composes modules that do not know each other
+export const Main = ({ bookmarkStore }: { readonly bookmarkStore: BookmarkStore }) => {
+	const renderBookmarkAction = ({ id, title }: Bookmark) => (
+		<ToggleBookmarkButton
+			id={id}
+			title={title}
+			store={bookmarkStore}
+		/>
+	);
+
+	return (
+		<>
+			<GetBookmarksView
+				actionSlot={renderBookmarkAction}
+				store={bookmarkStore}
+			/>
+			<GetProductsView actionSlot={renderBookmarkAction} />
+		</>
+	);
+};
+
+// hosts/web/index.tsx: runtime entry, creates the state and mounts
+const root = document.querySelector("#root");
+
+if (!root) {
+	throw new Error("The application root element is missing.");
+}
+
+createRoot(root).render(
+	<StrictMode>
+		<Main bookmarkStore={createBookmarkStore()} />
+	</StrictMode>,
+);
+```
+
+The host of Hexagonal Architecture modules is in `architecture-style-hexagonal-examples.md`.
 
 When a module needs behavior from another, the consumer declares what it needs in its own words, and the host connects both. In a Hexagonal Architecture or Clean Architecture module, the function type becomes a driven port or a gateway boundary; the rest is the same.
 

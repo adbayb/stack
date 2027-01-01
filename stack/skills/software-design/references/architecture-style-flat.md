@@ -1,6 +1,6 @@
 # Architecture Style: Flat
 
-The default inner style: a slice is one folder of plain files, without layers or ports. It follows the reference implementation (Resources; a TypeScript and React catalog: browse products, toggle bookmarks, list bookmarks). Names and files below are TypeScript; apply the target language's conventions (`code-style.md`). This reference is exempt from the line budget: keep it exhaustive.
+The default inner style: a slice is one folder of plain files, without layers or ports. It follows the reference implementation (Resources; a TypeScript and React catalog: browse products, toggle bookmarks, list bookmarks). Names and files below are TypeScript; apply the target language's conventions (`code-style.md`).
 
 `architecture-modules-and-slices.md` owns where slices live and how they interact, with or without modules. This file owns what a flat slice contains and which pattern it uses.
 

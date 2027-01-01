@@ -1,6 +1,6 @@
 # Architecture: Modules and Slices
 
-How code is organized, whatever the inner style: modules split the business, slices split a module by capability, and hosts compose them. It follows the layout shared by the reference implementations and Jimmy Bogard's description of vertical slices (Resources). Goal: maximize cohesion inside a module and a slice, minimize coupling between them. Names and files below are TypeScript; apply the target language's conventions (`code-style.md`). This reference is exempt from the line budget: keep it exhaustive.
+How code is organized, whatever the inner style: modules split the business, slices split a module by capability, and hosts compose them. It follows the layout shared by the reference implementations and Jimmy Bogard's description of vertical slices (Resources). Goal: maximize cohesion inside a module and a slice, minimize coupling between them. Names and files below are TypeScript; apply the target language's conventions (`code-style.md`).
 
 This file decides where code lives. What a module or slice contains inside depends on its inner style: `architecture-style-selection.md` owns the choice, and `architecture-style-flat.md`, `architecture-style-hexagonal.md`, and `architecture-style-clean.md` own the structure. `architecture-boundaries-and-growth.md` owns boundary checks, growth, migration, and parallel work. Worked entry points and a call between two modules: `architecture-modules-and-slices-examples.md`.
 

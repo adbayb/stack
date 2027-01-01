@@ -1,6 +1,6 @@
 # Architecture Style: Clean Architecture
 
-Layers inside each slice of a rule-heavy module, following the reference implementation (Resources; a TypeScript and React modular monolith: a catalog module, a bookmark module, a web host, and a shared kernel in one package). Entities and use cases stay independent of views, data sources, and frameworks; source imports point inward only. Names and files below are TypeScript and follow the reference, except for the deviations listed under Naming; in another language keep the same roles, suffixes, and layout, and apply that language's casing and module conventions (`code-style.md`). Worked entity and feature slices, entry points, and host composition: `architecture-style-clean-examples.md`. Load it only when building the first Clean Architecture slice or when a worked example is needed. This reference is exempt from the line budget: keep it exhaustive.
+Layers inside each slice of a rule-heavy module, following the reference implementation (Resources; a TypeScript and React modular monolith: a catalog module, a bookmark module, a web host, and a shared kernel in one package). Entities and use cases stay independent of views, data sources, and frameworks; source imports point inward only. Names and files below are TypeScript and follow the reference, except for the deviations listed under Naming; in another language keep the same roles, suffixes, and layout, and apply that language's casing and module conventions (`code-style.md`). Worked entity and feature slices, entry points, and host composition: `architecture-style-clean-examples.md`. Load it only when building the first Clean Architecture slice or when a worked example is needed.
 
 `architecture-modules-and-slices.md` owns modules, slices, hosts, and how they interact. This file owns the layers inside each slice, the recipe, and the shared kernel. The style applies to a whole module, so its slices share one recipe; other modules can stay flat.
 
@@ -88,7 +88,7 @@ These extra entry points are the exceptions to the one-entry-point rule, for one
 | Entity gateway boundary | in the entity file                                        | `<Entity>EntityGatewayBoundary`                               |
 | Entity gateway          | `adapters/<entity>-entity-gateway.ts`                     | `<Entity>EntityGateway`                                       |
 | Data source boundary    | in the gateway file                                       | `<Entity>DataSourceBoundary`, `<Entity>DataSourceBoundaryDto` |
-| Data source             | `frameworks/data-sources/<implementation>-data-source.ts` | `ProductDummyJsonDataSource`, `InMemoryBookmarkDataSource`    |
+| Data source             | `frameworks/data-sources/<implementation>-data-source.ts` | `<Implementation>DataSource`                                  |
 | Gateway provider        | `frameworks/react/<entity>-entity-gateway-provider.tsx`   | `<Entity>EntityGatewayProvider`, `use<Entity>EntityGateway`   |
 | Value object            | `shared/entities/<name>-value-object.ts`                  | `<Name>ValueObject`                                           |
 | Route                   | `frameworks/http/<feature>-route.ts`                      | `<Feature>Route`                                              |
@@ -99,7 +99,7 @@ Contracts end in `Boundary`. Data crossing a boundary ends in `Data` (use cases)
 
 The reference has a web host only: the HTTP driver (`frameworks/http/`, `<Feature>Route`, `server.ts`, `hosts/http/`) extends it here with the same class style.
 
-Deliberate deviations from the reference repository, so names follow `code-style.md`: data source operations are `get`, `getMany`, and `remove` (the reference uses `read`, `readMany`, and `delete`), matching the gateway above them. The reference slice `view-bookmarks` keeps its name in the examples, but name a new query slice `get-<noun>`. In a codebase that already follows the reference names, keep them.
+Deliberate deviations from the reference repository, so names follow `code-style.md`: data source operations are `get`, `getMany`, and `remove` (the reference uses `read`, `readMany`, and `delete`), matching the gateway above them. Data source classes mirror their file name, `DummyJsonDataSource` in `dummy-json-data-source.ts` (the reference adds the entity: `ProductDummyJsonDataSource`, `InMemoryBookmarkDataSource`); add the entity to both names only when one entry point would export two classes with the same name. The reference slice `view-bookmarks` keeps its name in the examples, but name a new query slice `get-<noun>`. In a codebase that already follows the reference names, keep them.
 
 ## Dependencies
 
