@@ -1,0 +1,5 @@
+---
+"@adbayb/stack": patch
+---
+
+Enforce the `software-design` review report format: the report is the whole message, uses full paths and criterion names, and records one coverage row per evidence item.

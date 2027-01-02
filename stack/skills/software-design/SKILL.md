@@ -5,7 +5,7 @@ license: MIT
 metadata:
     author: adbayb
     repository: adbayb/stack
-    version: "1.3.0"
+    version: "1.4.0"
 ---
 
 # Software Design
@@ -89,7 +89,7 @@ Do not repeat the change summary or dump theory. When step 5 calls for it, make 
 
 Design question: the recommendation first, then the deciding signal, the resulting location or folder shape, and what would change the answer.
 
-Review mode: the findings report defined in `references/review.md`, which replaces the design note.
+Review mode: the findings report defined in `references/review.md`, sent as the whole message in its exact format; it replaces the design note.
 
 ## Example
 
@@ -104,7 +104,7 @@ Write request: "Add a refund endpoint."
 
 Design question: "Where should the tax calculation live?" Response: "In `src/quote-price/`, its only consumer, as a pure `calculateTax` function. A second slice needing the same rule would move it to an entity slice." No files changed.
 
-Review request: "Review the refund module for design quality." Response: `## Review findings` with one Major SRP finding, coverage per dimension, verification limits, criterion scores, and **Total score: 9/10**; no fix applied.
+Review request: "Review the refund module for design quality." Response: `## Review findings` with one Major SRP finding, coverage per Evidence item, verification limits, criterion scores, and **Total score: 9/10**; no fix applied.
 
 ## Missing rule?
 
