@@ -7,7 +7,7 @@ metadata:
     repository: adbayb/stack
     requires:
         - "makespec >=1.1.2"
-    version: "1.0.2"
+    version: "1.1.0"
 ---
 
 # Technical Writing
@@ -16,7 +16,7 @@ Write and review project documentation grounded in inspected sources, in two mod
 
 ## Prerequisite
 
-The installed `makespec` skill's `metadata.version` must satisfy the bound in this skill's `metadata.requires`. The `makespec` CLI is a separate component: verify that it is available on `PATH` and that `makespec --version` succeeds, but do not compare its version output with the skill-version bound. If the skill is missing or too old, or the CLI is not on `PATH` or does not run successfully, stop before writing or reviewing documentation and ask the user to install or update the relevant component. Do not install anything without explicit approval.
+The installed `makespec` skill's `metadata.version` must satisfy the bound in this skill's `metadata.requires`. The `makespec` CLI is a separate component: verify that it is available on `PATH` and that `makespec --version` succeeds, but do not compare its version output with the skill-version bound. If the skill is missing or too old, or the CLI is not on `PATH` or does not run successfully, stop before writing or reviewing documentation and ask the user to install or update the relevant component. Do not install anything without explicit approval. A blocked review returns only a prerequisite notice naming what is missing, with **Score: not assessed (prerequisite blocked)**, and no findings.
 
 The skill and the CLI are published in the `adbayb/makespec` repository; the user installs them by following its documentation.
 
@@ -75,7 +75,7 @@ Write mode: state the files created or updated, the sources or assumptions that 
 
 When the final write step calls for it, end with one line offering a review-mode pass (fresh context when available); run it only if the user accepts.
 
-Review mode: the findings report defined in `references/review.md`.
+Review mode: the findings report defined in `references/review.md`, sent as the whole message in its exact format.
 
 ## Example
 
@@ -85,7 +85,7 @@ Review mode: the findings report defined in `references/review.md`.
 
 **Review request:** "Review this README for inaccurate install steps."
 
-**Response:** `## Review findings` lists each inaccurate step with source evidence and severity, then coverage, applicable checks, per-dimension scores, and the total; no fix applied.
+**Response:** `## Review findings` lists each inaccurate step with source evidence and severity, then totals, coverage per Evidence bullet, scope, verification, open questions, fix order, per-dimension scores, and the total; no fix applied.
 
 ## Missing rule?
 

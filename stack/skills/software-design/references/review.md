@@ -26,7 +26,7 @@ Trace the changed contract through direct callers, alternate entry points, adapt
 
 For test-gap findings, follow the evidence threshold in `review-checklist.md` dimension F; a diff that omits test files alone does not establish missing coverage.
 
-Record each finding as a `## Review findings` table row, grading severity and citing the supporting observations per `review-checklist.md`. State what was reproduced, traced without execution, or left unconfirmed in plain prose. If no rule matches, report a gap and propose a rule for its canonical owner instead of inventing one.
+Record each finding as a `## Review findings` table row, grading severity and citing the supporting observations per `review-checklist.md`. State what was reproduced, traced without execution, or left unconfirmed in plain prose. If no rule matches, record a gap under Open questions with a proposed rule for its canonical owner instead of inventing one.
 
 ### 3. Report before fixing
 
@@ -81,7 +81,11 @@ Reviewed and skipped dimensions, unaudited files, mapped references loaded, find
 
 ### Verification
 
-What ran, and what was reproduced, traced without execution, or left unresolved.
+What ran, and what was reproduced or traced without execution.
+
+### Open questions
+
+Unresolved investigation questions and rule gaps, each gap with a proposed rule and its owner. Unscored. Write "None." when there are none.
 
 ### Fix order
 
@@ -94,10 +98,10 @@ Every finding number, highest leverage first, plus anything that needs approval.
 ```
 
 - **Location:** full repo-relative path of each place, never a bare file name.
-- **Criterion:** the letter and full heading title from `review-checklist.md` (`D. Smells / anti-patterns`, not `D. Smells`).
+- **Criterion(s):** the letter and full heading title from `review-checklist.md` (`D. Smells / anti-patterns`, not `D. Smells`).
 - **Issue:** exactly one sentence with the violated rule or smell, the evidence, and its consequence; cite the rule instead of pasting it. **Solution:** a fix direction only.
-- **Coverage:** one row per Evidence bullet of every dimension in scope, never one per dimension.
-- **Scores:** always, even with no findings; recalculate the total with the checklist formula and mark incomplete verification provisional. No findings: say so and skip fixes.
+- **Coverage:** one row per Evidence bullet of every dimension in scope; a bullet listing several checks names the evidence examined for them in its disposition.
+- **Scores:** always, even with no findings; recalculate the total with the checklist formula and mark incomplete verification provisional. When nothing can be assessed, write **Score: not assessed** with the blocker. No findings: say so and skip fixes.
 
 When fixing, close with a second message:
 
@@ -108,6 +112,6 @@ When fixing, close with a second message:
 
 Request: "Audit `src/refund/` and fix what matters."
 
-- Report, sent before any edit: 1 Blocker (#1, the route refunds any order without checking its owner), 1 Major (#2, SRP at `src/refund/<source-file>:42`), 1 Minor (#3, a `fetchRefund` helper uses a banned verb).
+- Report, sent before any edit with every heading of `## Report`: 1 Blocker (#1, the route refunds any order without checking its owner), 1 Major (#2, SRP at `src/refund/<source-file>:42`), 1 Minor (#3, a `fetchRefund` helper uses a banned verb).
 - Fixes: #2 retry policy extracted (blast radius: one module and its test); #3 helper renamed to `getRefund`. Open: #1, because orders store no owner yet; the user has to say where it comes from.
 - Verification: tests, lint, and type checks pass. Criteria: A-F 2/2, G 0/2 for open Blocker #1. **Total score: 8.6/10** (qualitative, 1 Blocker open).

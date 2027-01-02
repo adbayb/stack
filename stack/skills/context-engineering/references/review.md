@@ -20,7 +20,7 @@ Read `review-checklist.md` for the dimension map, evidence, severity, and scorin
 
 Trace each rule to its owner and every consumer: skills, `AGENTS.md` files, templates, docs, and tests. Walk the checklist counterexamples through the text.
 
-Record each finding as a `## Report` table row, grading severity with `review-checklist.md`. If no rule matches, report a gap and propose a rule for its canonical owner instead of inventing one.
+Record each finding as a `## Report` table row, grading severity with `review-checklist.md`. If no rule matches, record a gap under Open questions with a proposed rule for its canonical owner instead of inventing one.
 
 ### 3. Evaluate skill behavior
 
@@ -31,7 +31,7 @@ Record each finding as a `## Report` table row, grading severity with `review-ch
 
 ### 4. Report before fixing
 
-Present the `## Report` below before editing. If the request is review-only, stop there. Otherwise, ask whether the user approves the proposed fixes before starting; an explicit request to fix identified issues authorizes fixes only within that stated scope. Ask separately before expanding scope or making destructive changes not explicitly authorized.
+Send the full `## Report` below, scores included, as its own message before editing. If the request is review-only, stop there. Otherwise, ask whether the user approves the proposed fixes before starting; an explicit request to fix identified issues authorizes fixes only within that stated scope. Ask separately before expanding scope or making destructive changes not explicitly authorized.
 
 ### 5. Fix with minimal blast radius
 
@@ -49,26 +49,64 @@ Present the `## Report` below before editing. If the request is review-only, sto
 
 ## Report
 
+A prerequisite-blocked notice (`SKILL.md`) replaces this report. The report is the whole message: it starts at `## Review findings` and ends at the total score, with no preamble, closing question, or extra section. Before sending, check it against this section and load any mapped reference still unread. Use these headings in this order:
+
 ```markdown
 ## Review findings
 
-| #   | Location       | Severity | Criterion(s) | Issue                                                                                                                  | Solution                       |
-| --- | -------------- | -------- | ------------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| 1   | `AGENTS.md:42` | Major    | Ownership    | The `writing.md` ownership rule is violated by conflicting version guidance, so agents may apply different bump rules. | Keep one owner and link to it. |
+| #   | Location                   | Severity | Criterion(s)  | Issue                                                                                                                              | Solution                  |
+| --- | -------------------------- | -------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| 1   | `skills/refund/SKILL.md:3` | Major    | Actionability | The trigger rule in `writing.md` is unmet: the description omits a common request phrasing, so that request may not load the skill | Add the missing phrasing. |
+
+**Totals:** 0 Blocker, 0 Major, 1 Minor.
+
+### Coverage
+
+| Dimension | Evidence item | Disposition (finding number, clean with evidence examined, or inapplicable with reason) |
+
+### Scope
+
+Reviewed and skipped dimensions, unaudited files, mapped references loaded, findings outside scope, and repo rules that override a skill rule.
+
+### Verification
+
+What ran, and what was reproduced or traced without execution.
+
+### Evaluation
+
+Executed evaluations with their grades and the HTML report path, or the blocker that stopped them.
+
+### Open questions
+
+Unresolved investigation questions and rule gaps, each gap with a proposed rule and its owner. Unscored. Write "None." when there are none.
+
+### Fix order
+
+Every finding number, highest leverage first, plus anything that needs approval.
+
+### Scores
+
+| Criterion | Score |
+**Total score: ?/10**
 ```
 
-For each finding, name the scoring criterion or criteria it affects. Write each Issue as one sentence: the owning `context-engineering` rule, then the contradicting text and the agent decision it changes; cite the rule instead of pasting its prose. Keep each Solution to a fix direction.
+- **Location:** full repo-relative path of each place, never a bare file name.
+- **Criterion(s):** every affected scoring criterion, by its name in `review-checklist.md`.
+- **Issue:** exactly one sentence with the violated rule, the evidence, and its consequence; cite the rule instead of pasting it. **Solution:** a fix direction only.
+- **Coverage:** one row per Evidence bullet of every dimension in scope; a bullet listing several checks names the evidence examined for them in its disposition.
+- **Scores:** always, even with no findings; score the five criteria per `review-checklist.md` and mark incomplete verification provisional. When nothing can be assessed, write **Score: not assessed** with the blocker. No findings: say so and skip fixes.
 
-Then include severity totals; a coverage ledger with one disposition for every in-scope Evidence bullet (finding IDs, checked-clean evidence examined, or reason inapplicable); reviewed/skipped dimensions; out-of-scope files; verification limits; evaluation results and HTML report path; and a recommended fix order. Keep evidence and verification limits in prose; do not add categorical verification labels or table columns. List unresolved investigation questions separately from findings and exclude them from scoring. Always include the five criterion scores and **Total score: ?/10** using `review-checklist.md`, even when scoring was not requested or there are no findings; mark incomplete verification provisional. No findings: say so and skip fixes. When fixing, close with what changed per owner, what was left and why, verification results, and the updated score.
+When fixing, close with a second message:
+
+- List every row of the first table by its number as fixed or open, with what changed per owner and the reason an item stays open (approval, missing information, outside the scope). Never drop a row, lower its severity, or move it to a note because it was not fixed. Add a row for anything the fixes revealed or introduced.
+- Give verification results, then score again from the rows still open. Name the open Blockers and Majors beside the updated total.
 
 ## Example
 
-Request: "Audit the trigger change in `skills/refund/SKILL.md`." Response starts with `## Review findings`.
+Request: "Audit the trigger change in `skills/refund/SKILL.md`." The whole response is the report: `## Review findings` with one row.
 
-| #   | Location                   | Severity | Criterion(s)  | Issue                                                                                                                                   | Solution                  |
-| --- | -------------------------- | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| 1   | `skills/refund/SKILL.md:3` | Minor    | `B. Triggers` | The `writing.md` trigger rule is unmet because the description omits a common request phrasing, so that request may not load the skill. | Add the missing phrasing. |
+| #   | Location                   | Severity | Criterion(s)  | Issue                                                                                                                              | Solution                  |
+| --- | -------------------------- | -------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| 1   | `skills/refund/SKILL.md:3` | Minor    | Actionability | The trigger rule in `writing.md` is unmet: the description omits a common request phrasing, so that request may not load the skill | Add the missing phrasing. |
 
-- Totals: 1 Minor, 0 Major, 0 Blocker. Coverage ledger: `B` Evidence -> finding 1 (common phrasing); checked near misses and prerequisite wording. `F` Evidence -> checked clean (mapped paths/commands, scenario walk, 20 trigger queries with held-out results, grades/report). Reviewed `B`/`F`; skipped `A`/`C`/`D`/`E`; no other in-scope files. No incomplete checks or investigation gaps.
-- Evaluation: prompts, assertions, outputs, and grades at `session/eval`; HTML report: `session/eval.html`.
-- Criteria: Consistency 2/2, Ownership 2/2, Actionability 1/2, Proportionality 2/2, Verification 2/2. **Total score: 9/10.** Fix order: add the phrasing. Audit-only; no fix applied.
+It continues with `**Totals:** 0 Blocker, 0 Major, 1 Minor.`, then `### Coverage` (one row per in-scope Evidence bullet), `### Scope` (dimensions B and F reviewed, A, C, D, and E skipped with reasons), `### Verification`, `### Evaluation` (grades and `session/eval.html`), `### Open questions` ("None."), `### Fix order`, `### Scores`, and **Total score: 9/10**. Review-only, so no fix follows.

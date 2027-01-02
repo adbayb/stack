@@ -66,6 +66,19 @@ const EXTERNAL_SKILLS = new Map<string, { repository: string; version: string }>
 	["makespec", { repository: "adbayb/makespec", version: "1.1.2" }],
 ]);
 
+/** Report headings every review skill shares, so the standalone copies cannot drift apart. */
+const REPORT_HEADINGS = [
+	"## Review findings",
+	"**Totals:**",
+	"### Coverage",
+	"### Scope",
+	"### Verification",
+	"### Open questions",
+	"### Fix order",
+	"### Scores",
+	"**Total score: ?/10**",
+] as const;
+
 type FrontmatterField = "description" | "license" | "name";
 
 describe("skills", () => {
@@ -374,6 +387,31 @@ describe("skills", () => {
 		}
 	});
 
+	test("should share one review report format across review skills", () => {
+		for (const { name } of REVIEW_SKILLS) {
+			const review = getReferenceContent(name, "review.md");
+			const template = getReportTemplate(review);
+
+			const positions = REPORT_HEADINGS.map((heading) => {
+				return template.indexOf(heading);
+			});
+
+			expect(
+				positions,
+				`${name}: the report template misses a shared heading.`,
+			).not.toContain(-1);
+
+			expect(
+				positions,
+				`${name}: keep the shared report headings in order: ${REPORT_HEADINGS.join(", ")}.`,
+			).toStrictEqual(
+				positions.toSorted((first, second) => {
+					return first - second;
+				}),
+			);
+		}
+	});
+
 	test("should document every installable skill and its prerequisite in the package README", () => {
 		const readme = readFileSync(resolve(SKILLS_DIRECTORY, "../README.md"), "utf8");
 
@@ -534,6 +572,10 @@ const getDimensionRuleReference = (section: string) => {
 
 const getReferenceContent = (skill: string, reference: string) => {
 	return readFileSync(resolve(SKILLS_DIRECTORY, skill, "references", reference), "utf8");
+};
+
+const getReportTemplate = (review: string) => {
+	return /^## Report\n[\s\S]*?```markdown\n([\s\S]*?)```/mu.exec(review)?.[1] ?? "";
 };
 
 const getSkillTitle = (skill: string) => {

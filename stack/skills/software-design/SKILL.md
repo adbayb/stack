@@ -104,7 +104,7 @@ Write request: "Add a refund endpoint."
 
 Design question: "Where should the tax calculation live?" Response: "In `src/quote-price/`, its only consumer, as a pure `calculateTax` function. A second slice needing the same rule would move it to an entity slice." No files changed.
 
-Review request: "Review the refund module for design quality." Response: `## Review findings` with one Major SRP finding, coverage per Evidence item, verification limits, criterion scores, and **Total score: 9/10**; no fix applied.
+Review request: "Review the refund module for design quality." Response: `## Review findings` with one Major SRP finding, totals, coverage per Evidence bullet, scope, verification, open questions, fix order, criterion scores, and **Total score: 9/10**; no fix applied.
 
 ## Missing rule?
 
