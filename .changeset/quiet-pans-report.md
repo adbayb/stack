@@ -2,4 +2,4 @@
 "@adbayb/stack": patch
 ---
 
-Enforce the `software-design` review report format: the report is the whole message, uses full paths and criterion names, and records one coverage row per evidence item.
+Enforce the `software-design` review report format: the report is the whole message, uses full paths and criterion names, and records one coverage row per evidence item. High cohesion and low coupling now win over Single Responsibility: splitting needs an observed independent change.
