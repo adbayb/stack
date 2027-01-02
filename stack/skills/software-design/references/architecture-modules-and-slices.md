@@ -111,7 +111,7 @@ Place tests at the level they exercise (`code-testing-refactoring.md` owns the f
 
 ### Hosts
 
-- `hosts/<driver>/` is the only place that knows several modules. It creates state and adapters, injects them, composes views or routes, and runs; in a Clean Architecture module it mounts the provider that creates them. One folder per driver.
+- `hosts/<driver>/` is the only place that knows several modules. It creates state and adapters, injects them, composes views or routes, and runs; in a Clean Architecture module it mounts the provider that creates them. One folder per driver, even for a single file: language conventions name the files inside and never remove the folder (Rust `hosts/cli/mod.rs`, not `hosts/cli.rs`).
 - With several modules, it imports module entry points only; with one module, slice entry points (or the hexagon and its adapters).
 - Keep business rules out of it: it passes a store to `ToggleBookmarkButton`; it does not decide what toggling means.
 - Read configuration once, at startup: the host validates environment variables into one typed value, stops on a missing or invalid one, and passes each unit only the values it needs. No other code reads the environment.
