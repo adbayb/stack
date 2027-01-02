@@ -1,5 +1,15 @@
 # @adbayb/stack
 
+## 3.13.0
+
+### Minor Changes
+
+- [#237](https://github.com/adbayb/stack/pull/237) [`502affb`](https://github.com/adbayb/stack/commit/502affb89b6b26068be5fed0f8afc5f5d6528182) Thanks [@adbayb](https://github.com/adbayb)! - Templates now include the reserved `configs/` and `docs/` folders at the root, and `configs/`, `docs/`, and `scripts/` in the library. Fix the `homepage` URL of the `multi-projects` library.
+
+### Patch Changes
+
+- [#236](https://github.com/adbayb/stack/pull/236) [`75e1784`](https://github.com/adbayb/stack/commit/75e17841821d3e6e175c5a164bb7d351ea1da0ae) Thanks [@adbayb](https://github.com/adbayb)! - Share one review report format across `software-design`, `context-engineering`, and `technical-writing`: the report is the whole message, uses full paths, records coverage per evidence bullet, and lists scope, verification, open questions, fix order, and scores. High cohesion and low coupling now win over Single Responsibility in `software-design`: splitting needs an observed independent change. Each host driver keeps its own folder, even for a single file.
+
 ## 3.12.0
 
 ### Minor Changes
