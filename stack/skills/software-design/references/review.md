@@ -26,7 +26,7 @@ Trace the changed contract through direct callers, alternate entry points, adapt
 
 For test-gap findings, follow the evidence threshold in `review-checklist.md` dimension F; a diff that omits test files alone does not establish missing coverage.
 
-Record each finding as a `## Review findings` table row, grading severity and citing the supporting observations per `review-checklist.md`. State what was reproduced, traced without execution, or left unconfirmed in plain prose. If no rule matches, report a gap and propose a rule for its canonical owner instead of inventing one.
+Record each finding as a `## Review findings` table row, grading severity and citing the supporting observations per `review-checklist.md`. State what was reproduced, traced without execution, or left unconfirmed in plain prose. If no rule matches, record a gap under Open questions with a proposed rule for its canonical owner instead of inventing one.
 
 ### 3. Report before fixing
 
@@ -60,17 +60,48 @@ Send the full report below, scores included, as its own message before the first
 
 ## Report
 
+The report is the whole message: it starts at `## Review findings` and ends at the total score, with no preamble, closing question, or extra section. Before sending, check it against this section and load any mapped reference still unread. Use these headings in this order:
+
 ```markdown
 ## Review findings
 
 | #   | Location                      | Severity | Criterion(s)     | Issue                                                                             | Solution                       |
 | --- | ----------------------------- | -------- | ---------------- | --------------------------------------------------------------------------------- | ------------------------------ |
 | 1   | `src/refund/<source-file>:42` | Major    | C. SOLID / GRASP | SRP: unrelated callers change validation and retry, coupling their change reasons | Separate the responsibilities. |
+
+**Totals:** 0 Blocker, 1 Major, 0 Minor.
+
+### Coverage
+
+| Criterion | Evidence item | Disposition (finding number, clean with evidence examined, or inapplicable with reason) |
+
+### Scope
+
+Reviewed and skipped dimensions, unaudited files, mapped references loaded, findings outside scope, and repo rules that override a skill rule.
+
+### Verification
+
+What ran, and what was reproduced or traced without execution.
+
+### Open questions
+
+Unresolved investigation questions and rule gaps, each gap with a proposed rule and its owner. Unscored. Write "None." when there are none.
+
+### Fix order
+
+Every finding number, highest leverage first, plus anything that needs approval.
+
+### Scores
+
+| Criterion | Score |
+**Total score: ?/10**
 ```
 
-For each finding, name the in-scope scoring dimension or dimensions it affects, using the checklist's letter and title. Write each Issue as one sentence: the violated rule or smell, then the evidence and its consequence; cite the rule instead of pasting its prose or theory. Keep each Solution to a fix direction.
-
-Then total counts by severity, a per-dimension coverage line (findings count or checked-clean evidence), reviewed/skipped dimensions, unaudited out-of-scope files, verification limits (what was reproduced, traced without execution, or left unresolved), and a recommended fix order that highlights the highest-leverage fixes without limiting the findings table. Keep evidence and verification limits in prose; do not add categorical verification labels or table columns. Always include the in-scope criterion scores per `review-checklist.md` and end the report with **Total score: ?/10**, even when scoring was not requested or there are no findings; mark incomplete verification provisional. Before reporting, recalculate the total from the listed criterion scores using the checklist formula and confirm the numerator, denominator, and displayed score agree. No findings: say so and skip fixes; do not invent work.
+- **Location:** full repo-relative path of each place, never a bare file name.
+- **Criterion(s):** the letter and full heading title from `review-checklist.md` (`D. Smells / anti-patterns`, not `D. Smells`).
+- **Issue:** exactly one sentence with the violated rule or smell, the evidence, and its consequence; cite the rule instead of pasting it. **Solution:** a fix direction only.
+- **Coverage:** one row per Evidence bullet of every dimension in scope; a bullet listing several checks names the evidence examined for them in its disposition.
+- **Scores:** always, even with no findings; recalculate the total with the checklist formula and mark incomplete verification provisional. When nothing can be assessed, write **Score: not assessed** with the blocker. No findings: say so and skip fixes.
 
 When fixing, close with a second message:
 
@@ -81,8 +112,6 @@ When fixing, close with a second message:
 
 Request: "Audit `src/refund/` and fix what matters."
 
-- Report, sent before any edit: 1 Blocker (#1, the route refunds any order without checking its owner), 1 Major (#2, SRP at `src/refund/<source-file>:42`), 1 Minor (#3, a `fetchRefund` helper uses a banned verb).
+- Report, sent before any edit with every heading of `## Report`: 1 Blocker (#1, the route refunds any order without checking its owner), 1 Major (#2, SRP at `src/refund/<source-file>:42`), 1 Minor (#3, a `fetchRefund` helper uses a banned verb).
 - Fixes: #2 retry policy extracted (blast radius: one module and its test); #3 helper renamed to `getRefund`. Open: #1, because orders store no owner yet; the user has to say where it comes from.
-- Verification: unit tests, lint, and type checks pass; the re-scan finds no new violations.
-- Criteria after fixes: A-F each 2/2; G 0/2, because Blocker #1 is open.
-- **Total score: 8.6/10** (qualitative judgment within the audited scope; 1 Blocker open).
+- Verification: tests, lint, and type checks pass. Criteria: A-F 2/2, G 0/2 for open Blocker #1. **Total score: 8.6/10** (qualitative, 1 Blocker open).

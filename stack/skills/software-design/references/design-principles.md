@@ -4,7 +4,7 @@ Responsibilities (SOLID, GRASP, composition), cohesion, coupling, and resource o
 
 ## SOLID
 
-- **S: Single Responsibility.** One actor, one reason to change. Split unrelated policy, coordination, and I/O when they change independently; a cohesive flat transaction script may coordinate its own I/O. Symptom of violation: Divergent Change (one unit edited for unrelated reasons).
+- **S: Single Responsibility.** One actor, one reason to change. Split unrelated policy, coordination, and I/O when they change independently; a cohesive flat transaction script may coordinate its own I/O. High cohesion and low coupling win over SRP: split only on an observed independent change (history, a different actor, or a present change the single unit made harder), never on size or distinct topic names alone, and never when the parts would import each other or keep changing together. Symptom of violation: Divergent Change (one unit edited for unrelated reasons).
 - **O: Open/Closed.** Protect stable policy from recurring variant changes. A local, exhaustive switch over a closed union is fine; introduce a strategy or handler when repeated variation causes Shotgun Surgery. Apply the selection gate in `design-patterns.md`.
 - **L: Liskov Substitution.** Any subtype must be usable through the parent contract without surprises. Do not strengthen preconditions or weaken postconditions; do not throw `NotImplemented` from an inherited method (Refused Bequest). Prefer composition if the is-a is fake.
 - **I: Interface Segregation.** No fat interfaces. Split `Repository` into `Reader`/`Writer` if callers need only one side; split callbacks so clients implement only what they use. Violation smell: unused dependencies injected "just in case".

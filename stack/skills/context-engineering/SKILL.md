@@ -7,7 +7,7 @@ metadata:
     repository: adbayb/stack
     requires:
         - "skill-creator"
-    version: "1.1.1"
+    version: "1.2.0"
 ---
 
 # Context Engineering
@@ -77,7 +77,7 @@ Write mode: close with a short skill note, also for draft-only work, omitting un
 
 When the final write step calls for it, end with one line offering a review-mode pass (fresh context when available); run it only if the user accepts.
 
-Review mode: the findings report defined in `references/review.md`.
+Review mode: the findings report defined in `references/review.md`, sent as the whole message in its exact format.
 
 ## Example
 
@@ -88,7 +88,7 @@ Write request: "Turn our release checklist into a skill."
 - Files: `release-checklist/SKILL.md` with one checklist reference, plus the install docs.
 - Verification: 3 requests and 1 near miss walked; 20 trigger queries route as intended; skill checks pass.
 
-Review request: "Review the trigger change in `skills/refund/SKILL.md`." Response: `## Review findings` with one Minor finding under `B. Triggers`, coverage ledger, executed evaluations with the HTML report path, and **Total score: 9/10**; no fix applied.
+Review request: "Review the trigger change in `skills/refund/SKILL.md`." Response: `## Review findings` with one Minor Actionability finding, coverage per Evidence bullet, scope, verification, executed evaluations with the HTML report path, open questions, fix order, criterion scores, and **Total score: 9/10**; no fix applied.
 
 ## Missing rule?
 
