@@ -2,7 +2,7 @@
 	"name": "{{projectName}}",
 	"version": "0.0.0",
 	"description": "{{projectDescription}}",
-	"homepage": "https://github.com/{{repoId}}/tree/main/{{projectName}}#readme",
+	"homepage": "https://github.com/{{repoId}}/tree/main/libraries/{{projectName}}#readme",
 	"bugs": "https://github.com/{{repoId}}/issues",
 	"license": "MIT",
 	"author": "Ayoub Adib <adbayb@gmail.com> (https://twitter.com/adbayb)",

@@ -114,11 +114,7 @@ In this repository, `stack/skills/` is the published source and `.agents/skills`
 
 - [Commits](https://www.conventionalcommits.org/)
 - [Scripts](https://conventionalscripts.org/)
-- [File Structure](https://nx.dev/concepts/decisions/folder-structure)
-    - Monorepo-first structure to:
-        - Keep a consistent file structure pattern across templates (ease template familiarity and onboarding).
-        - Ease examples setup.
-        - Not clutter the published package with development-related context, metadata, and artifacts.
+- [File structure](#template-file-structure)
 
 <br>
 
@@ -135,6 +131,47 @@ flowchart TD
     style S fill:#daf2d7,stroke:#90cf8e
     classDef strokeWidth stroke-width:3px
 ```
+
+### Template file structure
+
+Both templates are monorepo-first: the repository root holds the tooling, and each package or application holds its own manifest. This keeps development files out of published packages.
+
+| Template         | Package location    | Workspace folders                                        |
+| ---------------- | ------------------- | -------------------------------------------------------- |
+| `single-project` | `<name>/`           | `<name>`, `examples/*`, `tools/*`                        |
+| `multi-projects` | `libraries/<name>/` | `applications/*`, `libraries/*`, `examples/*`, `tools/*` |
+
+Folders other than the package are optional: remove the ones you do not use.
+
+#### Repository root
+
+| Name              | Content                                                                 |
+| ----------------- | ----------------------------------------------------------------------- |
+| `.github/`        | Workflows, issue and pull request templates, and other GitHub settings. |
+| `configs/`        | Root-level tooling configuration shared across the repository.          |
+| `docs/`           | Documentation supporting the root `README.md`.                          |
+| `examples/`       | Usage showcases and test scenarios.                                     |
+| `applications/`   | Runnable programs (web app, API, CLI, ...). `multi-projects` only.      |
+| `libraries/`      | Packages imported by other packages. `multi-projects` only.             |
+| `tools/`          | Internal packages and scripts acting on the repository.                 |
+| `AGENTS.md`       | Instructions for coding agents.                                         |
+| `CONTRIBUTING.md` | Contribution guidelines.                                                |
+| `README.md`       | Symlink to the package `README.md`.                                     |
+
+#### Package or application
+
+| Name              | Content                                                              |
+| ----------------- | -------------------------------------------------------------------- |
+| `configs/`        | Configuration used at build or development time.                     |
+| `dist/`           | Build output, ignored by Git.                                        |
+| `docs/`           | Documentation supporting the local `README.md`.                      |
+| `infrastructure/` | Reserved for applications: infrastructure provisioning code.         |
+| `public/`         | Reserved for web applications: assets copied without transformation. |
+| `scripts/`        | Local scripts run by the `package.json` scripts.                     |
+| `src/`            | Source code targeted by the build.                                   |
+| `README.md`       | Package documentation.                                               |
+
+`infrastructure/` and `public/` are not scaffolded since the templates ship a library. Add them when you create an application.
 
 ### Template migration workflow
 
